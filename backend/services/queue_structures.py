@@ -163,7 +163,7 @@ def build_queue_structures(records: list[dict[str, Any]]) -> tuple[PriorityQueue
     queue = PriorityQueue()
     index = PatientBST()
     for record in records:
-        if record.get("status") not in {"Complete", "Completed", "Missing"}:
+        if record.get("status") in {"Waiting", "In Queue"}:
             queue.enqueue(record)
         index.insert(record)
     return queue, index
