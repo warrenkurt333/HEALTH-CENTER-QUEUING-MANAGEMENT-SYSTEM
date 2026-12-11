@@ -20,7 +20,7 @@ create table if not exists public.check_ins (
     notification_channel text not null check (notification_channel in ('SMS', 'Email')),
     contact text not null,
     status text not null default 'Waiting'
-        check (status in ('Waiting', 'Called', 'In service', 'Complete')),
+        check (status in ('Waiting', 'Called', 'In service', 'Complete', 'Missing')),
     checked_in_at timestamptz not null,
     constraint check_ins_daily_ticket_unique unique (queue_date, ticket_number)
 );
