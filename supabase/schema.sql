@@ -15,6 +15,7 @@ create table if not exists public.check_ins (
     is_pregnant boolean not null default false,
     priority text not null default 'Regular Patient'
         check (priority in ('Senior Citizen', 'PWD', 'Pregnant', 'Regular Patient')),
+    priority_score integer not null default 1 check (priority_score >= 1),
     reason_for_visit text not null,
     notification_channel text not null check (notification_channel in ('SMS', 'Email')),
     contact text not null,
@@ -32,7 +33,14 @@ alter table public.check_ins
     add column if not exists is_pwd boolean not null default false,
     add column if not exists is_pregnant boolean not null default false,
     add column if not exists priority text not null default 'Regular Patient',
+    add column if not exists priority_score integer not null default 1,
     add column if not exists reason_for_visit text;
+
+alter table public.check_ins
+    drop constraint if exists check_ins_status_check;
+alter table public.check_ins
+    add constraint check_ins_status_check
+    check (status in ('Waiting', 'Called', 'In service', 'Complete', 'Missing'));
 
 create index if not exists check_ins_queue_order_idx
     on public.check_ins (queue_date, id);
@@ -67,9 +75,11 @@ set search_path = public
 as $$
 declare
     v_count integer;
+    v_ahead integer;
     v_ticket_number text;
     v_is_senior boolean;
     v_priority text;
+    v_priority_score integer;
 begin
     if p_sex not in ('Female', 'Male') then
         raise exception 'Invalid sex value';
@@ -90,6 +100,15 @@ begin
         raise exception 'Priority value does not match patient details';
     end if;
 
+    v_priority_score := 2 * (
+        v_is_senior::integer
+        + coalesce(p_is_pwd, false)::integer
+        + coalesce(p_is_pregnant, false)::integer
+    );
+    if v_priority_score = 0 then
+        v_priority_score := 1;
+    end if;
+
     perform pg_advisory_xact_lock(hashtext(p_queue_date::text));
 
     select count(*)::integer into v_count
@@ -97,23 +116,31 @@ begin
 
     v_ticket_number := 'C-' || lpad((v_count + 1)::text, 3, '0');
 
+    select count(*)::integer into v_ahead
+      from public.check_ins
+     where queue_date = p_queue_date
+       and status not in ('Complete', 'Missing')
+       and priority_score >= v_priority_score;
+
     insert into public.check_ins (
         ticket_number, queue_date, first_name, middle_name, last_name,
         sex, date_of_birth, is_senior, is_pwd, is_pregnant, priority,
-        reason_for_visit, notification_channel, contact, status, checked_in_at
+        priority_score, reason_for_visit, notification_channel, contact,
+        status, checked_in_at
     ) values (
         v_ticket_number, p_queue_date, p_first_name, p_middle_name, p_last_name,
         p_sex, p_date_of_birth, v_is_senior, coalesce(p_is_pwd, false),
-        coalesce(p_is_pregnant, false), v_priority, p_reason_for_visit,
-        p_notification_channel, p_contact, 'Waiting', p_checked_in_at
+        coalesce(p_is_pregnant, false), v_priority, v_priority_score,
+        p_reason_for_visit, p_notification_channel, p_contact, 'Waiting', p_checked_in_at
     );
 
     return jsonb_build_object(
         'ticket_number', v_ticket_number,
         'status', 'Waiting',
-        'patients_ahead', v_count,
+        'patients_ahead', v_ahead,
         'checked_in_at', p_checked_in_at,
-        'priority', v_priority
+        'priority', v_priority,
+        'priority_score', v_priority_score
     );
 end;
 $$;
