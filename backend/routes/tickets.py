@@ -1,7 +1,7 @@
 """Patient ticket lookup endpoints."""
 from flask import Blueprint, current_app, jsonify
 
-from backend.extensions import get_supabase_client
+from backend.services.supabase_service import get_supabase_client
 from backend.utils.time_utils import clinic_now
 
 tickets_bp = Blueprint("tickets", __name__)

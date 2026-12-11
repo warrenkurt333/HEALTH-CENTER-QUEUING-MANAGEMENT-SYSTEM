@@ -1,7 +1,7 @@
 """Patient registration endpoints."""
 from flask import Blueprint, current_app, jsonify, request
 
-from backend.extensions import get_supabase_client
+from backend.services.supabase_service import get_supabase_client
 from backend.utils.time_utils import clinic_now
 from backend.utils.validation import validate_payload
 

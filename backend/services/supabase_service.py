@@ -1,8 +1,17 @@
-"""Supabase service access facade.
+"""Supabase client factory used by backend routes."""
+from flask import current_app
+from supabase import create_client
 
-Routes use backend.extensions.get_supabase_client so test clients can be injected
-without opening a network connection.
-"""
-from backend.extensions import get_supabase_client
 
-__all__ = ["get_supabase_client"]
+def get_supabase_client():
+    """Return an injected test client or create the configured Supabase client."""
+    client = current_app.config.get("SUPABASE_CLIENT")
+    if client is not None:
+        return client
+
+    url = current_app.config["SUPABASE_URL"]
+    key = current_app.config["SUPABASE_SECRET_KEY"]
+    if not url or not key:
+        raise RuntimeError("Supabase credentials are not configured.")
+
+    return create_client(url, key)
