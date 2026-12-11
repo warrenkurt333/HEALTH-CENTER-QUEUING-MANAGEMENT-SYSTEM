@@ -58,8 +58,9 @@ update public.check_ins
 create index if not exists check_ins_queue_order_idx
     on public.check_ins (queue_date, id);
 
-create index if not exists check_ins_priority_idx
-    on public.check_ins (queue_date, priority, id);
+drop index if exists public.check_ins_priority_idx;
+create index check_ins_priority_idx
+    on public.check_ins (queue_date, priority_score desc, id asc);
 
 alter table public.check_ins enable row level security;
 
