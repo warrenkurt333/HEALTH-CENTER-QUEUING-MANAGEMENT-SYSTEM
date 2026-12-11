@@ -161,6 +161,20 @@ def test_senior_priority_takes_precedence_over_pwd_and_pregnancy():
     assert calculate_priority(date(1960, 1, 1), True, True, today=date(2026, 12, 12)) == "Senior Citizen"
 
 
+def test_priority_score_adds_all_applicable_classifications():
+    from backend.utils.validation import calculate_priority_score
+
+    today = date(2026, 12, 12)
+    senior = date(1960, 1, 1)
+    adult = date(1990, 1, 1)
+    assert calculate_priority_score(senior, today=today) == 2
+    assert calculate_priority_score(senior, True, False, today=today) == 4
+    assert calculate_priority_score(senior, False, True, today=today) == 4
+    assert calculate_priority_score(adult, True, True, today=today) == 4
+    assert calculate_priority_score(senior, True, True, today=today) == 6
+    assert calculate_priority_score(adult, today=today) == 1
+
+
 def test_reason_for_visit_is_required_and_validated(client):
     missing = client.post("/api/check-ins", json=valid_patient(reasonForVisit=""))
     invalid = client.post("/api/check-ins", json=valid_patient(reasonForVisit="Unlisted reason"))
