@@ -2,6 +2,7 @@
 from flask import Blueprint, current_app, jsonify
 
 from backend.services.supabase_service import get_supabase_client
+from backend.services.queue_structures import build_queue_structures
 from backend.utils.time_utils import clinic_now
 
 tickets_bp = Blueprint("tickets", __name__)
@@ -33,9 +34,14 @@ def get_ticket(ticket_number):
         )
         patients_ahead = sum(
             1 for row in (active_result.data or [])
-            if row.get("status") not in {"Complete", "Completed", "Missing"}
-            and int(row.get("id", 0)) < int(ticket["id"])
-            and int(row.get("priority_score", 1)) >= int(ticket.get("priority_score", 1))
+            if row.get("status") in {"Waiting", "Called", "In service"}
+            and (
+                int(row.get("priority_score", 1)) > int(ticket.get("priority_score", 1))
+                or (
+                    int(row.get("priority_score", 1)) == int(ticket.get("priority_score", 1))
+                    and int(row.get("id", 0)) < int(ticket["id"])
+                )
+            )
         )
     except Exception:
         current_app.logger.exception("Supabase ticket lookup failed")
@@ -51,3 +57,40 @@ def get_ticket(ticket_number):
             "priority_score": ticket.get("priority_score", 1),
         }
     })
+
+
+
+@tickets_bp.get("/api/public/queue")
+def get_public_queue():
+    """Return only queue IDs and statuses for public mobile/TV displays."""
+    queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
+    try:
+        result = (
+            get_supabase_client()
+            .table("check_ins")
+            .select("id,ticket_number,priority_score,status,checked_in_at")
+            .eq("queue_date", queue_date)
+            .execute()
+        )
+        records = result.data or []
+        waiting_queue, _tree = build_queue_structures(records)
+        waiting = waiting_queue.to_list()
+        serving = sorted(
+            (row for row in records if row.get("status") in {"Called", "In service"}),
+            key=lambda row: int(row.get("id", 0)),
+        )
+        return jsonify({
+            "now_serving": [
+                {"ticket_number": row["ticket_number"], "status": row["status"]}
+                for row in serving[-1:]
+            ],
+            "up_next": [
+                {"ticket_number": row["ticket_number"], "status": "Waiting"}
+                for row in waiting[:5]
+            ],
+            "waiting_count": len(waiting),
+            "updated_at": clinic_now(current_app.config["CLINIC_TIMEZONE"]).isoformat(timespec="seconds"),
+        })
+    except Exception:
+        current_app.logger.exception("Public queue retrieval failed")
+        return jsonify({"error": "The live queue is temporarily unavailable."}), 503
