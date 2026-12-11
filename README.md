@@ -8,9 +8,9 @@ Responsive patient kiosk and queue-management frontend with a modular Python Fla
 - `backend/__init__.py` - Flask application factory and blueprint registration.
 - `backend/config.py` - environment and application configuration.
 - `backend/extensions.py` - shared Supabase client creation.
-- `backend/routes/` - page, health, QR, patient check-in, and ticket endpoints.
+- `backend/routes/` - page, health, QR, patient check-in, ticket, and staff endpoints.
 - `backend/utils/` - clinic timezone and request validation helpers.
-- `backend/services/` - business-service integration layer.
+- `backend/services/queue_structures.py` - singly linked priority queue, singly linked undo stack, and Queue ID BST.
 - `index.html`, `styles.css`, `app.js` - separate frontend files.
 - `supabase/schema.sql` - database schema and ticket registration function.
 - `tests/` - automated backend tests.
@@ -21,7 +21,8 @@ Responsive patient kiosk and queue-management frontend with a modular Python Fla
 2. In the Supabase Dashboard, open SQL Editor.
 3. Run the complete SQL script in `supabase/schema.sql`.
 4. Configure `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables.
-5. Keep the secret key only in the backend environment. Never put it in `app.js`, HTML, or GitHub.
+5. Set `STAFF_API_TOKEN` to a long random value for staff console access.
+6. Keep the Supabase secret key and staff token only in local `.env` or Render environment settings. Never put either in `app.js`, HTML, or GitHub.
 
 The SQL creates the `check_ins` table, enables Row Level Security without public policies, and creates the `register_patient` database function. The function allocates daily ticket numbers under a transaction lock.
 
@@ -54,7 +55,7 @@ Keep the Render start command:
 gunicorn app:app --bind 0.0.0.0:$PORT
 ```
 
-Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CLINIC_TIMEZONE=Asia/Manila`, and `PUBLIC_BASE_URL` in Render Environment settings.
+Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `STAFF_API_TOKEN`, `CLINIC_TIMEZONE=Asia/Manila`, and `PUBLIC_BASE_URL` in Render Environment settings.
 
 ## API
 
@@ -62,6 +63,12 @@ Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CLINIC_TIMEZONE=Asia/Manila`, and `P
 - `GET /api/tickets/<ticket_number>` - returns today's ticket status without patient name/contact.
 - `GET /api/health` - backend health check.
 - `GET /api/kiosk/qr` - QR code image.
+- `GET /api/staff/queue` - staff-only queue sorted by score descending, FIFO by database ID.
+- `GET /api/staff/tickets/<ticket_number>` - staff-only BST lookup by Queue ID.
+- `PATCH /api/staff/tickets/<ticket_number>/status` - staff-only status update.
+- `POST /api/staff/undo` - restore the previous status from the linked-list undo stack.
+
+Staff endpoints require the `X-Staff-Token` request header. Enter the configured `STAFF_API_TOKEN` in the staff console to connect.
 
 ## Tests
 
@@ -86,3 +93,13 @@ After pulling the latest code, open Supabase Dashboard -> SQL Editor and run the
 The check-in form includes PWD and Pregnant classifications and a required reason-for-visit dropdown. Priority is calculated by the server and revalidated by the Supabase registration function. Precedence is Senior Citizen (age 60+), PWD, Pregnant, then Regular Patient. The priority is stored with each check-in and returned with the ticket.
 
 After updating the code, run the complete `supabase/schema.sql` in Supabase Dashboard -> SQL Editor before testing registrations. The reason-for-visit dropdown currently offers General consultation, Follow-up consultation, Maternal health, Child health, Immunization, Medical certificate, Wound care, and Other.
+
+
+## Queue data structures
+
+- **Priority Queue (singly linked list):** each classification contributes 2 points: Senior Citizen (60+), PWD, and Pregnant. If none apply, Regular Patient receives 1 point. The queue sorts higher scores first; database IDs preserve FIFO order for equal scores.
+- **Stack (singly linked list):** records each staff status change and supports LIFO Undo. Undo writes the previous status back to Supabase.
+- **Binary Search Tree:** indexes all today's records by Queue ID for staff lookup and status management.
+- **Supabase:** remains the persistent source of truth; the queue and BST are rebuilt from database records.
+
+**Important limitation:** the current Undo stack is held in the Flask process memory. It can restore Supabase status while that process is running, but it is cleared by a server restart and is not shared between multiple server workers. Before production use, persist the undo-action history in PostgreSQL and add full staff accounts/role-based authorization. Do not expose the shared staff token to patients.
