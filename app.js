@@ -7,6 +7,7 @@ let selectedTicket = "";
 let queue = [];
 let completed = 0;
 let staffToken = "";
+let queueMetrics = { waiting_count: 0, service_count: 0, completed_count: 0 };
 
 function showView(name) {
   views.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
@@ -186,9 +187,9 @@ function renderQueue() {
     button.addEventListener("click", () => selectTicket(ticket.ticket_number));
     rows.appendChild(button);
   });
-  document.getElementById("waiting-total").textContent = queue.length;
-  document.getElementById("service-total").textContent = queue.filter(t => t.status === "Called" || t.status === "In service").length;
-  document.getElementById("completed-total").textContent = completed;
+  document.getElementById("waiting-total").textContent = queueMetrics.waiting_count;
+  document.getElementById("service-total").textContent = queueMetrics.service_count;
+  document.getElementById("completed-total").textContent = queueMetrics.completed_count;
 }
 function selectTicket(number) {
   selectedTicket = number;
@@ -208,7 +209,8 @@ function selectTicket(number) {
 async function refreshStaffQueue() {
   const result = await staffRequest("/api/staff/queue");
   queue = result.queue || [];
-  completed = Math.max(0, (result.total || 0) - queue.length);
+  queueMetrics = result;
+  completed = result.completed_count || 0;
   if (!queue.some(ticket => ticket.ticket_number === selectedTicket)) selectedTicket = "";
   renderQueue();
   if (selectedTicket) selectTicket(selectedTicket);
@@ -236,7 +238,7 @@ document.getElementById("staff-search").addEventListener("click", async () => {
     output.textContent = `${ticket.ticket_number}: ${statusLabel(ticket.status)} · Priority score ${ticket.priority_score}`;
     if (queue.some(row => row.ticket_number === ticket.ticket_number)) selectTicket(ticket.ticket_number);
     else {
-      selectedTicket = "";
+      selectedTicket = ticket.ticket_number;
       document.getElementById("selected-number").textContent = ticket.ticket_number;
       document.getElementById("selected-time").textContent = `Checked in at ${new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
       document.getElementById("selected-status").textContent = statusLabel(ticket.status);
@@ -266,8 +268,9 @@ document.getElementById("staff-undo").addEventListener("click", async () => {
   } catch (error) { notify(error.message); }
 });
 document.getElementById("staff-next").addEventListener("click", () => {
-  if (!queue.length) { notify("There are no patients waiting."); return; }
-  selectTicket(queue[0].ticket_number);
+  const next = queue.find(ticket => ticket.status === "Waiting");
+  if (!next) { notify("There are no patients waiting."); return; }
+  selectTicket(next.ticket_number);
 });
 
 if (new URLSearchParams(window.location.search).get("mode") === "qr") {
