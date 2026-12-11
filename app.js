@@ -45,6 +45,7 @@ function isSeniorCitizen(dateValue) {
 
 function updateSeniorStatus() {
   const senior = isSeniorCitizen(birthDateInput.value);
+  if (!seniorStatus) return;
   seniorStatus.textContent = senior ? "Senior citizen" : "Not detected";
   seniorStatus.classList.toggle("is-senior", senior);
 }
@@ -129,13 +130,7 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
     document.getElementById("mobile-ahead").textContent = ticket.patients_ahead;
     document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. Reason: ${ticket.reason_for_visit}.`;
     document.getElementById("ticket-channel").textContent = `Notification preference: ${channel}`;
-    queue.push({
-      number: currentTicket,
-      time: new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
-      status: "Waiting",
-      priority: ticket.priority
-    });
-    renderQueue();
+    if (staffToken) refreshStaffQueue().catch(() => {});
     showView("issued");
   } catch (requestError) {
     error.textContent = requestError.message || "Unable to connect to the check-in service. Please try again or visit reception.";
