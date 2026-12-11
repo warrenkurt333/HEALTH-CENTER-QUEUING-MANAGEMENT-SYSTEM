@@ -225,3 +225,17 @@ main,.prototype-bar{min-width:0}
 .pill.complete{background:#eaf3ed;color:#426c52}
 .queue-row>span{font-variant-numeric:tabular-nums}
 @media(max-width:600px){.staff-auth-row{align-items:stretch;flex-direction:column}.staff-auth-row .button{width:100%}.staff-auth-row input{width:100%;min-height:42px}}
+
+
+/* Live patient queue and waiting-room display */
+.display-empty{color:#afcbc0;font-size:14px;line-height:1.5;padding:14px 0}
+.alert-enable{display:inline-block;margin-top:7px;padding:0;font-size:11px}
+.progress-steps .step{transition:color .2s ease}
+@media(max-width:700px){
+  .display-topbar{padding:0 20px;height:68px}
+  .display-content{padding:20px}
+  .public-board{grid-template-columns:1fr;gap:12px}
+  .now-serving{min-height:260px;padding:22px}
+  .now-serving>strong{font-size:clamp(64px,18vw,104px);letter-spacing:-3px}
+  .display-footer{padding:0 20px;font-size:10px;gap:12px}
+}
