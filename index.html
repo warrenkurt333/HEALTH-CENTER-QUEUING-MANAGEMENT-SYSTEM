@@ -107,8 +107,8 @@
     <section class="screen mobile-screen" id="view-ticket" aria-labelledby="ticket-title">
       <header class="topbar mobile-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="mode-label">PATIENT TICKET</span></header>
       <div class="mobile-content"><div class="eyebrow">LIVE QUEUE</div><h1 id="ticket-title">You’re in line</h1><p class="intro">Your place is saved. You don’t have to wait in the lobby.</p>
-        <div class="mobile-ticket"><div class="ticket-head"><span class="ticket-caption">YOUR TICKET</span><span class="waiting-pill"><i></i> Waiting</span></div><strong id="mobile-ticket-number">C-024</strong><div class="ticket-divider"></div><div class="ahead-count"><strong id="mobile-ahead">2</strong><span>Patients ahead of you</span></div></div>
-        <div class="notification-card"><span class="notification-icon">♧</span><div><b>NOTIFICATIONS ON</b><p>Queue updates will appear here in a future backend connection.</p><small>Keep this page handy for live updates.</small></div></div>
+        <div class="mobile-ticket"><div class="ticket-head"><span class="ticket-caption">YOUR TICKET</span><span class="waiting-pill" id="mobile-status"><i></i> Waiting</span></div><strong id="mobile-ticket-number">C-024</strong><div class="ticket-divider"></div><div class="ahead-count"><strong id="mobile-ahead">2</strong><span>Patients ahead of you</span></div></div>
+        <div class="notification-card"><span class="notification-icon">♧</span><div><b>NOTIFICATIONS ON</b><p id="mobile-notification">Your queue position updates automatically while this page is open.</p><small>Refreshes automatically every 5 seconds.</small></div></div>
         <div class="progress-card"><div class="eyebrow">VISIT PROGRESS</div><div class="progress-steps"><div class="step current"><i>1</i><span>Waiting</span></div><div class="step"><i>2</i><span>Up soon</span></div><div class="step"><i>3</i><span>Called</span></div><div class="step"><i>4</i><span>Complete</span></div></div></div>
         <div class="mobile-footer"><span id="ticket-channel">Alerts via SMS</span><button class="text-button" id="change-channel">Change channel</button></div>
       </div>
@@ -116,8 +116,8 @@
 
     <section class="screen display-screen" id="view-display" aria-labelledby="display-title">
       <header class="display-topbar"><a class="brand brand-light" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="live-pill"><i></i> LIVE QUEUE</span></header>
-      <div class="display-content"><div class="display-eyebrow">WALK-IN CARE / WAITING-ROOM DISPLAY</div><div class="public-board"><div class="now-serving"><div class="serving-label"><span>◖</span> NOW SERVING</div><strong id="display-current">C-024</strong><div class="display-divider"></div><h2>→ Please go to your designated area</h2><p>Have your digital ticket ready.</p></div><aside class="up-next"><h3>UP NEXT</h3><div class="up-next-row"><strong>C-025</strong><span>Next to be called</span></div><div class="up-next-row"><strong>C-026</strong><span>Waiting</span></div><div class="up-next-row"><strong>C-027</strong><span>Waiting</span></div></aside></div></div>
-      <footer class="display-footer"><span>Health Center / Walk-in care</span><span>Queue display · Demo data</span></footer>
+      <div class="display-content"><div class="display-eyebrow">WALK-IN CARE / WAITING-ROOM DISPLAY</div><div class="public-board"><div class="now-serving"><div class="serving-label"><span>◖</span> NOW SERVING</div><strong id="display-current">—</strong><div class="display-divider"></div><h2>→ Please go to your designated area</h2><p>Have your digital ticket ready.</p></div><aside class="up-next"><h3>UP NEXT</h3><div id="display-up-next"><p class="display-empty">Loading live queue…</p></div></aside></div></div>
+      <footer class="display-footer"><span>Health Center / Walk-in care</span><span id="display-updated">Auto-refreshes every 5 seconds</span></footer>
     </section>
 
     <section class="screen staff-screen" id="view-staff" aria-labelledby="staff-title">
