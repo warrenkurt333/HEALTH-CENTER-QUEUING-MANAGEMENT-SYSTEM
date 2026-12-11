@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f5">
+  <meta name="description" content="Health Center Queue Management — patient check-in, queue tracking, and staff queue console.">
+  <title>Health Center Queue Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="prototype-bar">
+    <span class="prototype-label">FRONTEND PREVIEW</span>
+    <nav class="view-switcher" aria-label="Preview screens">
+      <button class="switch active" data-view="kiosk">Patient kiosk</button>
+      <button class="switch" data-view="ticket">My ticket</button>
+      <button class="switch" data-view="display">Waiting-room display</button>
+      <button class="switch" data-view="staff">Staff console</button>
+    </nav>
+  </div>
+
+  <main>
+    <section class="screen kiosk-screen active" id="view-kiosk" aria-labelledby="kiosk-title">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Health Center home" data-home>
+          <span class="brand-mark">+</span><span>Health Center</span>
+        </a>
+        <span class="mode-label">SELF CHECK-IN</span>
+      </header>
+      <div class="main-content">
+        <div class="eyebrow">01 / WALK-IN CHECK-IN</div>
+        <h1 id="kiosk-title">Welcome to Barangay Health Center</h1>
+        <p class="intro">Join the walk-in queue. Once you have a ticket, you can wait wherever works for you.</p>
+        <div class="option-list">
+          <button class="option-card" id="start-checkin">
+            <span class="option-icon">▤</span>
+            <span class="option-copy"><strong>Start check-in</strong><small>Enter a few details to get a digital ticket.</small></span>
+            <span class="option-arrow">→</span>
+          </button>
+          <button class="option-card" id="scan-checkin">
+            <span class="option-icon">▦</span>
+            <span class="option-copy"><strong>Scan a check-in QR</strong><small>Use your check-in QR code to begin.</small></span>
+            <span class="option-arrow">→</span>
+          </button>
+        </div>
+        <div class="info-note"><span class="note-icon">▯</span><span>On your phone? Scan the QR code posted at reception to check in.</span></div>
+      </div>
+      <footer class="footer">Need a hand? Visit reception.</footer>
+    </section>
+
+    <section class="screen kiosk-screen" id="view-form" aria-labelledby="form-title">
+      <header class="topbar">
+        <a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a>
+        <span class="mode-label">SELF CHECK-IN</span>
+      </header>
+      <div class="main-content form-content">
+        <div class="eyebrow">02 / YOUR DETAILS</div>
+        <h1 id="form-title">Tell us a little about you</h1>
+        <p class="intro">Enter your name and choose how we should notify you.</p>
+        <form id="checkin-form" novalidate>
+          <div class="field-grid">
+            <label class="field"><span>First name <b>*</b></span><input id="first-name" name="firstName" autocomplete="given-name" placeholder="Enter first name" required></label>
+            <label class="field"><span>Last name <b>*</b></span><input id="last-name" name="lastName" autocomplete="family-name" placeholder="Enter last name" required></label>
+          </div>
+          <fieldset class="channel-field">
+            <legend>Notify me by <b>*</b></legend>
+            <div class="channel-options">
+              <label class="channel selected"><input type="radio" name="channel" value="SMS" checked><span class="status-dot"></span> SMS</label>
+              <label class="channel"><input type="radio" name="channel" value="Email"><span class="status-dot"></span> Email</label>
+            </div>
+          </fieldset>
+          <label class="field full-field"><span id="contact-label">Mobile number <b>*</b></span><input id="contact" name="contact" autocomplete="tel" inputmode="tel" placeholder="09XX XXX XXXX" required></label>
+          <p class="privacy-note"><span>◇</span> The public display shows only ticket numbers, never patient names.</p>
+          <p class="form-error" id="form-error" role="alert"></p>
+          <div class="form-actions"><button class="button button-quiet" type="button" data-back>← Back</button><button class="button button-primary" type="submit">Generate my ticket <span>→</span></button></div>
+        </form>
+      </div>
+      <footer class="footer">Need a hand? Visit reception.</footer>
+    </section>
+
+    <section class="screen kiosk-screen" id="view-issued" aria-labelledby="issued-title">
+      <header class="topbar">
+        <a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a>
+        <span class="mode-label">SELF CHECK-IN</span>
+      </header>
+      <div class="main-content issued-content">
+        <div class="eyebrow">03 / TICKET ISSUED</div>
+        <h1 id="issued-title">You’re checked in</h1>
+        <p class="intro">Your place in the walk-in queue is saved.</p>
+        <div class="digital-ticket">
+          <span class="ticket-caption">YOUR TICKET</span>
+          <strong id="issued-number">C-028</strong>
+          <span id="issued-ahead">Walk-in care · 3 patients ahead</span>
+        </div>
+        <div class="delivery-note"><span>▣</span><span id="delivery-message">Your ticket is ready. Keep this number for your visit.</span></div>
+        <p class="waiting-copy">Wait wherever you’re comfortable. Check your ticket page for queue updates and listen for your number to be called.</p>
+        <button class="button button-primary finish-button" id="finish-checkin">View my ticket <span>→</span></button>
+      </div>
+      <footer class="footer">Need a hand? Visit reception.</footer>
+    </section>
+
+    <section class="screen mobile-screen" id="view-ticket" aria-labelledby="ticket-title">
+      <header class="topbar mobile-topbar">
+        <a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a>
+        <span class="mode-label">PATIENT TICKET</span>
+      </header>
+      <div class="mobile-content">
+        <div class="eyebrow">LIVE QUEUE</div>
+        <h1 id="ticket-title">You’re in line</h1>
+        <p class="intro">Your place is saved. You don’t have to wait in the lobby.</p>
+        <div class="mobile-ticket">
+          <div class="ticket-head"><span class="ticket-caption">YOUR TICKET</span><span class="waiting-pill"><i></i> Waiting</span></div>
+          <strong id="mobile-ticket-number">C-024</strong>
+          <div class="ticket-divider"></div>
+          <div class="ahead-count"><strong id="mobile-ahead">2</strong><span>Patients ahead of you</span></div>
+        </div>
+        <div class="notification-card"><span class="notification-icon">♧</span><div><b>NOTIFICATIONS ON</b><p>Queue updates will appear here in a future backend connection.</p><small>Keep this page handy for live updates.</small></div></div>
+        <div class="progress-card">
+          <div class="eyebrow">VISIT PROGRESS</div>
+          <div class="progress-steps"><div class="step current"><i>1</i><span>Waiting</span></div><div class="step"><i>2</i><span>Up soon</span></div><div class="step"><i>3</i><span>Called</span></div><div class="step"><i>4</i><span>Complete</span></div></div>
+        </div>
+        <div class="mobile-footer"><span id="ticket-channel">Alerts via SMS</span><button class="text-button" id="change-channel">Change channel</button></div>
+      </div>
+    </section>
+
+    <section class="screen display-screen" id="view-display" aria-labelledby="display-title">
+      <header class="display-topbar">
+        <a class="brand brand-light" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a>
+        <span class="live-pill"><i></i> LIVE QUEUE</span>
+      </header>
+      <div class="display-content">
+        <div class="display-eyebrow">WALK-IN CARE / WAITING-ROOM DISPLAY</div>
+        <div class="public-board">
+          <div class="now-serving">
+            <div class="serving-label"><span>◖</span> NOW SERVING</div>
+            <strong id="display-current">C-024</strong>
+            <div class="display-divider"></div>
+            <h2>→ Please go to your designated area</h2>
+            <p>Have your digital ticket ready.</p>
+          </div>
+          <aside class="up-next">
+            <h3>UP NEXT</h3>
+            <div class="up-next-row"><strong>C-025</strong><span>Next to be called</span></div>
+            <div class="up-next-row"><strong>C-026</strong><span>Waiting</span></div>
+            <div class="up-next-row"><strong>C-027</strong><span>Waiting</span></div>
+          </aside>
+        </div>
+      </div>
+      <footer class="display-footer"><span>Health Center / Walk-in care</span><span>Queue display · Demo data</span></footer>
+    </section>
+
+    <section class="screen staff-screen" id="view-staff" aria-labelledby="staff-title">
+      <header class="topbar staff-topbar">
+        <a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a>
+        <span class="mode-label">STAFF CONSOLE</span>
+      </header>
+      <div class="staff-content">
+        <div class="staff-heading"><div><h1 id="staff-title">Walk-in queue</h1><p>Manage today’s tickets in check-in order.</p></div><span class="live-status"><i></i> Live · Demo</span></div>
+        <div class="metrics">
+          <div class="metric"><strong id="waiting-total">3</strong><span>Waiting</span></div>
+          <div class="metric"><strong id="service-total">0</strong><span>In service</span></div>
+          <div class="metric"><strong id="completed-total">12</strong><span>Completed today</span></div>
+        </div>
+        <div class="staff-layout">
+          <div class="queue-panel">
+            <div class="panel-heading"><strong>Today’s tickets</strong><span>Check-in order</span></div>
+            <div class="queue-head"><span>Ticket</span><span>Checked in</span><span>Status</span></div>
+            <div id="queue-rows">
+              <button class="queue-row selected" data-ticket="C-024"><strong>C-024</strong><span>10:16 AM</span><em class="pill called">Called</em></button>
+              <button class="queue-row" data-ticket="C-025"><strong>C-025</strong><span>10:20 AM</span><em class="pill next">Next to call</em></button>
+              <button class="queue-row" data-ticket="C-026"><strong>C-026</strong><span>10:20 AM</span><em class="pill waiting">Waiting</em></button>
+              <button class="queue-row" data-ticket="C-027"><strong>C-027</strong><span>10:21 AM</span><em class="pill waiting">Waiting</em></button>
+            </div>
+          </div>
+          <aside class="selected-panel">
+            <div class="panel-heading"><strong>SELECTED TICKET</strong><span class="pill called" id="selected-status">Called</span></div>
+            <div class="selected-ticket"><strong id="selected-number">C-024</strong><span id="selected-time">Checked in at 10:16 AM</span></div>
+            <div class="selected-meta"><span>Walk-in care</span><span>Ticket only</span></div>
+            <button class="button button-primary staff-action" id="staff-action">Start service <span>→</span></button>
+            <button class="button button-quiet staff-next" id="staff-next">Select next ticket</button>
+            <p class="staff-hint" id="staff-hint">Demo controls only. Queue changes are held in this browser session.</p>
+          </aside>
+        </div>
+      </div>
+      <footer class="staff-footer"><span>Health Center / Walk-in care</span><span>Queue synced · Demo data</span></footer>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
