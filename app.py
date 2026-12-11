@@ -7,9 +7,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import qrcode
+from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
 BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 
 def clinic_now():
