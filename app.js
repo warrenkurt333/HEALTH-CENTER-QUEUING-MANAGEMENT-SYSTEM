@@ -145,6 +145,7 @@ document.getElementById("finish-checkin").addEventListener("click", () => showVi
 document.getElementById("change-channel").addEventListener("click", () => notify("To change your notification preference, please visit reception."));
 
 let patientTicketSnapshot = null;
+let lastPatientAlertKey = "";
 
 function updatePatientTicketView(ticket) {
   patientTicketSnapshot = ticket;
@@ -156,6 +157,13 @@ function updatePatientTicketView(ticket) {
   const dot = document.createElement("i");
   statusPill.appendChild(dot);
   statusPill.append(document.createTextNode(status === "Waiting" ? " " + (ahead <= 2 ? "Up soon" : "Waiting") : status));
+  const alertKey = status === "Called" ? "called" : (status === "Waiting" && ahead <= 2 ? "up-soon" : "");
+  if (alertKey && alertKey !== lastPatientAlertKey && "Notification" in window && Notification.permission === "granted") {
+    new Notification(alertKey === "called" ? "Your queue number has been called" : "Your turn is approaching", {
+      body: alertKey === "called" ? "Please proceed to the designated area." : "Please stay near the health center waiting area."
+    });
+  }
+  if (alertKey) lastPatientAlertKey = alertKey;
   const note = document.getElementById("mobile-notification");
   if (status === "Called") note.textContent = "Your number has been called. Please proceed to the designated area.";
   else if (status === "In service") note.textContent = "Your visit is now in progress.";
@@ -169,6 +177,15 @@ function updatePatientTicketView(ticket) {
     status === "Called" || status === "In service" ? 2 : ahead <= 2 ? 1 : 0;
   steps.forEach((step, index) => step.classList.toggle("current", index === activeIndex));
 }
+document.getElementById("enable-browser-alerts").addEventListener("click", async () => {
+  if (!("Notification" in window)) {
+    notify("This browser does not support desktop notifications. Keep your ticket page open for live updates.");
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  notify(permission === "granted" ? "Browser alerts enabled." : "Browser alerts were not enabled. You can still view live updates here.");
+});
+
 async function refreshPatientTicket() {
   if (!currentTicket) return;
   try {
