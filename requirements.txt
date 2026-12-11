@@ -1,6 +1,6 @@
 # Flask application and production server
 Flask
- gunicorn
+gunicorn
 
 # Supabase database client and environment configuration
 supabase
