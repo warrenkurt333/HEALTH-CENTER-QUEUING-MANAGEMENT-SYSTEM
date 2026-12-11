@@ -15,7 +15,7 @@ def get_ticket(ticket_number):
         client = get_supabase_client()
         result = (
             client.table("check_ins")
-            .select("id,ticket_number,status,checked_in_at")
+            .select("id,ticket_number,status,checked_in_at,priority_score,priority")
             .eq("ticket_number", ticket_number.upper())
             .eq("queue_date", queue_date)
             .limit(1)
@@ -25,15 +25,18 @@ def get_ticket(ticket_number):
         if ticket is None:
             return jsonify({"error": "Ticket not found for today."}), 404
 
-        ahead_result = (
+        active_result = (
             client.table("check_ins")
-            .select("id", count="exact")
+            .select("id,priority_score,status")
             .eq("queue_date", queue_date)
-            .lt("id", ticket["id"])
-            .eq("status", "Waiting")
             .execute()
         )
-        patients_ahead = ahead_result.count or 0
+        patients_ahead = sum(
+            1 for row in (active_result.data or [])
+            if row.get("status") not in {"Complete", "Completed", "Missing"}
+            and int(row.get("id", 0)) < int(ticket["id"])
+            and int(row.get("priority_score", 1)) >= int(ticket.get("priority_score", 1))
+        )
     except Exception:
         current_app.logger.exception("Supabase ticket lookup failed")
         return jsonify({"error": "Ticket status is temporarily unavailable."}), 503
@@ -44,5 +47,7 @@ def get_ticket(ticket_number):
             "status": ticket["status"],
             "patients_ahead": patients_ahead,
             "checked_in_at": ticket["checked_in_at"],
+            "priority": ticket.get("priority"),
+            "priority_score": ticket.get("priority_score", 1),
         }
     })
