@@ -52,6 +52,7 @@ def register_patient():
             "checked_in_at": ticket.get("checked_in_at", now.isoformat(timespec="seconds")),
             "notification_channel": payload["channel"],
             "priority": ticket.get("priority", payload["priority"]),
+            "priority_score": ticket.get("priority_score", payload["priority_score"]),
             "reason_for_visit": payload["reason_for_visit"],
         },
     }), 201
