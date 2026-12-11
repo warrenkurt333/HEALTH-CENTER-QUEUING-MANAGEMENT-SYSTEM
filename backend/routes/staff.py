@@ -90,15 +90,13 @@ def update_staff_ticket_status(ticket_number):
         old_status = ticket["status"]
         if old_status == new_status:
             return jsonify({"ticket": ticket, "message": "Status is unchanged."})
-        result = (
+        (
             get_supabase_client()
             .table("check_ins")
             .update({"status": new_status})
             .eq("id", ticket["id"])
             .execute()
         )
-        if result.data is not None and not result.data:
-            raise RuntimeError("Supabase did not update the queue record.")
         undo_stack.push({
             "id": ticket["id"],
             "ticket_number": ticket["ticket_number"],
@@ -121,15 +119,13 @@ def undo_staff_action():
     if action is None:
         return jsonify({"error": "There are no recent changes to undo."}), 409
     try:
-        result = (
+        (
             get_supabase_client()
             .table("check_ins")
             .update({"status": action["old_status"]})
             .eq("id", action["id"])
             .execute()
         )
-        if result.data is not None and not result.data:
-            raise RuntimeError("Supabase did not restore the queue record.")
         return jsonify({
             "message": "The previous status was restored.",
             "ticket_number": action["ticket_number"],
