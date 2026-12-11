@@ -14,6 +14,7 @@ class FakeQuery:
     def __init__(self, rows):
         self.rows = rows
         self.filters = []
+        self.update_values = None
 
     def select(self, *_args, **_kwargs):
         return self
@@ -29,6 +30,10 @@ class FakeQuery:
     def limit(self, _value):
         return self
 
+    def update(self, values):
+        self.update_values = values
+        return self
+
     def execute(self):
         rows = self.rows
         for op, key, value in self.filters:
@@ -36,6 +41,9 @@ class FakeQuery:
                 rows = [row for row in rows if row.get(key) == value]
             else:
                 rows = [row for row in rows if row.get(key, 0) < value]
+        if self.update_values is not None:
+            for row in rows:
+                row.update(self.update_values)
         return FakeResponse(rows, count=len(rows))
 
 
@@ -51,6 +59,9 @@ class FakeSupabase:
             "ticket_number": f"C-{number:03d}",
             "queue_date": params["p_queue_date"],
             "status": "Waiting",
+            "priority": params["p_priority"],
+            "priority_score": 1,
+            "reason_for_visit": params["p_reason_for_visit"],
             "checked_in_at": params["p_checked_in_at"],
         }
         self.rows.append(row)
@@ -80,6 +91,7 @@ def client(supabase):
         "TESTING": True,
         "SUPABASE_CLIENT": supabase,
         "PUBLIC_BASE_URL": "http://clinic.example.test",
+        "STAFF_API_TOKEN": "test-staff-token",
     })
     with app.test_client() as test_client:
         yield test_client
@@ -197,6 +209,34 @@ def test_qr_endpoint_returns_png(client):
     response = client.get("/api/kiosk/qr")
     assert response.status_code == 200
     assert response.mimetype == "image/png"
+
+
+
+def test_staff_queue_requires_staff_token(client):
+    response = client.get("/api/staff/queue")
+    assert response.status_code == 401
+
+
+def test_staff_bst_search_status_update_and_undo(client, supabase):
+    created = client.post("/api/check-ins", json=valid_patient()).get_json()
+    ticket_number = created["ticket"]["ticket_number"]
+    headers = {"X-Staff-Token": "test-staff-token"}
+
+    found = client.get(f"/api/staff/tickets/{ticket_number}", headers=headers)
+    assert found.status_code == 200
+    assert found.get_json()["ticket"]["ticket_number"] == ticket_number
+
+    changed = client.patch(
+        f"/api/staff/tickets/{ticket_number}/status",
+        json={"status": "Missing"},
+        headers=headers,
+    )
+    assert changed.status_code == 200
+    assert supabase.rows[0]["status"] == "Missing"
+
+    restored = client.post("/api/staff/undo", headers=headers)
+    assert restored.status_code == 200
+    assert supabase.rows[0]["status"] == "Waiting"
 
 
 def test_registration_requires_supabase_configuration():
