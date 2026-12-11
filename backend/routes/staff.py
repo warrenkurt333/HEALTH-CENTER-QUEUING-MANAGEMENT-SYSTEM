@@ -47,7 +47,21 @@ def get_staff_queue():
     try:
         _queue_date, records = _today_records()
         priority_queue, _tree = build_queue_structures(records)
-        return jsonify({"queue": priority_queue.to_list(), "total": len(records)})
+        waiting_records = priority_queue.to_list()
+        waiting_ids = {row["id"] for row in waiting_records}
+        other_records = sorted(
+            (row for row in records if row["id"] not in waiting_ids),
+            key=lambda row: int(row["id"]),
+        )
+        ordered_records = waiting_records + other_records
+        return jsonify({
+            "queue": ordered_records,
+            "total": len(records),
+            "waiting_count": sum(1 for row in records if row.get("status") == "Waiting"),
+            "service_count": sum(1 for row in records if row.get("status") in {"Called", "In service"}),
+            "completed_count": sum(1 for row in records if row.get("status") == "Complete"),
+            "missing_count": sum(1 for row in records if row.get("status") == "Missing"),
+        })
     except Exception:
         current_app.logger.exception("Staff queue retrieval failed")
         return jsonify({"error": "The staff queue is temporarily unavailable."}), 503
