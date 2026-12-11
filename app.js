@@ -1,0 +1,120 @@
+const views = [...document.querySelectorAll(".screen")];
+const switches = [...document.querySelectorAll(".switch")];
+const toast = document.getElementById("toast");
+let toastTimer;
+let currentTicket = "C-024";
+let nextTicketNumber = 28;
+let selectedTicket = "C-024";
+let queue = [
+  { number: "C-024", time: "10:16 AM", status: "Called" },
+  { number: "C-025", time: "10:20 AM", status: "Next to call" },
+  { number: "C-026", time: "10:20 AM", status: "Waiting" },
+  { number: "C-027", time: "10:21 AM", status: "Waiting" }
+];
+let completed = 12;
+
+function showView(name) {
+  views.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
+  switches.forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function notify(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+switches.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
+document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); showView("kiosk"); }));
+document.getElementById("start-checkin").addEventListener("click", () => showView("form"));
+document.getElementById("scan-checkin").addEventListener("click", () => notify("QR scanning will be connected during the backend phase."));
+document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showView("kiosk")));
+
+document.querySelectorAll('input[name="channel"]').forEach(input => input.addEventListener("change", () => {
+  document.querySelectorAll(".channel").forEach(label => label.classList.toggle("selected", label.contains(input) && input.checked));
+  const isEmail = input.value === "Email";
+  document.getElementById("contact-label").innerHTML = isEmail ? "Email address <b>*</b>" : "Mobile number <b>*</b>";
+  const contact = document.getElementById("contact");
+  contact.value = "";
+  contact.type = isEmail ? "email" : "tel";
+  contact.inputMode = isEmail ? "email" : "tel";
+  contact.placeholder = isEmail ? "name@example.com" : "09XX XXX XXXX";
+}));
+
+document.getElementById("checkin-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const first = document.getElementById("first-name").value.trim();
+  const last = document.getElementById("last-name").value.trim();
+  const contact = document.getElementById("contact").value.trim();
+  const channel = document.querySelector('input[name="channel"]:checked').value;
+  const error = document.getElementById("form-error");
+  if (!first || !last || !contact) { error.textContent = "Please complete all required fields."; return; }
+  if (channel === "Email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { error.textContent = "Enter a valid email address."; return; }
+  if (channel === "SMS" && contact.replace(/\D/g, "").length < 10) { error.textContent = "Enter a valid mobile number."; return; }
+  error.textContent = "";
+  currentTicket = `C-${String(nextTicketNumber++).padStart(3, "0")}`;
+  document.getElementById("issued-number").textContent = currentTicket;
+  document.getElementById("mobile-ticket-number").textContent = currentTicket;
+  document.getElementById("issued-ahead").textContent = "Walk-in care · 4 patients ahead";
+  document.getElementById("delivery-message").textContent = `Demo ticket created. Notification preference: ${channel}.`;
+  document.getElementById("ticket-channel").textContent = `Alerts via ${channel}`;
+  queue.push({ number: currentTicket, time: new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}), status: "Waiting" });
+  renderQueue();
+  showView("issued");
+});
+document.getElementById("finish-checkin").addEventListener("click", () => showView("ticket"));
+document.getElementById("change-channel").addEventListener("click", () => notify("Notification preferences will be editable when the backend is connected."));
+
+function renderQueue() {
+  const rows = document.getElementById("queue-rows");
+  rows.innerHTML = "";
+  queue.forEach(ticket => {
+    const button = document.createElement("button");
+    button.className = `queue-row ${ticket.number === selectedTicket ? "selected" : ""}`;
+    button.dataset.ticket = ticket.number;
+    const statusClass = ticket.status === "Called" ? "called" : ticket.status === "Next to call" ? "next" : ticket.status === "Complete" ? "waiting" : "waiting";
+    button.innerHTML = `<strong>${ticket.number}</strong><span>${ticket.time}</span><em class="pill ${statusClass}">${ticket.status}</em>`;
+    button.addEventListener("click", () => selectTicket(ticket.number));
+    rows.appendChild(button);
+  });
+  document.getElementById("waiting-total").textContent = queue.filter(t => t.status === "Waiting" || t.status === "Next to call").length;
+  document.getElementById("service-total").textContent = queue.filter(t => t.status === "Called" || t.status === "In service").length;
+  document.getElementById("completed-total").textContent = completed;
+  const called = queue.find(t => t.status === "Called" || t.status === "In service");
+  if (called) document.getElementById("display-current").textContent = called.number;
+}
+function selectTicket(number) {
+  selectedTicket = number;
+  const ticket = queue.find(item => item.number === number);
+  if (!ticket) return;
+  document.getElementById("selected-number").textContent = ticket.number;
+  document.getElementById("selected-time").textContent = `Checked in at ${ticket.time}`;
+  document.getElementById("selected-status").textContent = ticket.status;
+  document.getElementById("selected-status").className = `pill ${ticket.status === "Called" || ticket.status === "In service" ? "called" : ticket.status === "Next to call" ? "next" : "waiting"}`;
+  document.getElementById("staff-action").textContent = ticket.status === "Waiting" || ticket.status === "Next to call" ? "Call patient →" : ticket.status === "Called" ? "Start service →" : ticket.status === "In service" ? "Complete visit ✓" : "Visit complete";
+  document.getElementById("staff-action").disabled = ticket.status === "Complete";
+  renderQueue();
+}
+document.getElementById("staff-action").addEventListener("click", () => {
+  const ticket = queue.find(item => item.number === selectedTicket);
+  if (!ticket) return;
+  if (ticket.status === "Waiting" || ticket.status === "Next to call") {
+    queue.forEach(item => { if (item.status === "Called") item.status = "Waiting"; });
+    ticket.status = "Called";
+    notify(`${ticket.number} is now called (demo).`);
+  } else if (ticket.status === "Called") {
+    ticket.status = "In service";
+    notify(`Service started for ${ticket.number} (demo).`);
+  } else if (ticket.status === "In service") {
+    ticket.status = "Complete";
+    completed++;
+    notify(`${ticket.number} marked complete (demo).`);
+  }
+  selectTicket(selectedTicket);
+});
+document.getElementById("staff-next").addEventListener("click", () => {
+  const next = queue.find(item => item.status === "Next to call" || item.status === "Waiting");
+  if (!next) { notify("No waiting tickets in the demo queue."); return; }
+  selectTicket(next.number);
+});
+renderQueue();
