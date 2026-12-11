@@ -2,16 +2,11 @@ const views = [...document.querySelectorAll(".screen")];
 const switches = [...document.querySelectorAll(".switch")];
 const toast = document.getElementById("toast");
 let toastTimer;
-let currentTicket = "C-024";
-let nextTicketNumber = 28;
-let selectedTicket = "C-024";
-let queue = [
-  { number: "C-024", time: "10:16 AM", status: "Called" },
-  { number: "C-025", time: "10:20 AM", status: "Next to call" },
-  { number: "C-026", time: "10:20 AM", status: "Waiting" },
-  { number: "C-027", time: "10:21 AM", status: "Waiting" }
-];
-let completed = 12;
+let currentTicket = "";
+let selectedTicket = "";
+let queue = [];
+let completed = 0;
+let staffToken = "";
 
 function showView(name) {
   views.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
@@ -151,57 +146,128 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
 document.getElementById("finish-checkin").addEventListener("click", () => showView("ticket"));
 document.getElementById("change-channel").addEventListener("click", () => notify("To change your notification preference, please visit reception."));
 
+function statusLabel(status) {
+  return status === "Waiting" ? "In Queue" : status === "Complete" ? "Completed" : status;
+}
+function statusClass(status) {
+  return status === "Called" || status === "In service" ? "called" :
+    status === "Missing" ? "missing" : status === "Complete" ? "complete" : "waiting";
+}
+function staffHeaders(extra = {}) {
+  return { "X-Staff-Token": staffToken, "Content-Type": "application/json", ...extra };
+}
+async function staffRequest(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: staffHeaders(options.headers || {}) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Staff request failed (HTTP ${response.status}).`);
+  return data;
+}
 function renderQueue() {
   const rows = document.getElementById("queue-rows");
   rows.innerHTML = "";
+  if (!queue.length) {
+    const empty = document.createElement("p");
+    empty.className = "queue-empty";
+    empty.textContent = staffToken ? "No patients are currently waiting in the priority queue." : "Connect with your staff token to load today’s queue.";
+    rows.appendChild(empty);
+  }
   queue.forEach(ticket => {
     const button = document.createElement("button");
-    button.className = `queue-row ${ticket.number === selectedTicket ? "selected" : ""}`;
-    button.dataset.ticket = ticket.number;
-    const statusClass = ticket.status === "Called" ? "called" : ticket.status === "Next to call" ? "next" : ticket.status === "Complete" ? "waiting" : "waiting";
-    button.innerHTML = `<strong>${ticket.number}</strong><span>${ticket.time}</span><em class="pill ${statusClass}">${ticket.status}</em>`;
-    button.addEventListener("click", () => selectTicket(ticket.number));
+    button.className = `queue-row ${ticket.ticket_number === selectedTicket ? "selected" : ""}`;
+    button.dataset.ticket = ticket.ticket_number;
+    const badge = document.createElement("em");
+    badge.className = `pill ${statusClass(ticket.status)}`;
+    badge.textContent = statusLabel(ticket.status);
+    const number = document.createElement("strong");
+    number.textContent = ticket.ticket_number;
+    const score = document.createElement("span");
+    score.textContent = `Score: ${ticket.priority_score}`;
+    button.append(number, score, badge);
+    button.addEventListener("click", () => selectTicket(ticket.ticket_number));
     rows.appendChild(button);
   });
-  document.getElementById("waiting-total").textContent = queue.filter(t => t.status === "Waiting" || t.status === "Next to call").length;
+  document.getElementById("waiting-total").textContent = queue.length;
   document.getElementById("service-total").textContent = queue.filter(t => t.status === "Called" || t.status === "In service").length;
   document.getElementById("completed-total").textContent = completed;
-  const called = queue.find(t => t.status === "Called" || t.status === "In service");
-  if (called) document.getElementById("display-current").textContent = called.number;
 }
 function selectTicket(number) {
   selectedTicket = number;
-  const ticket = queue.find(item => item.number === number);
+  const ticket = queue.find(item => item.ticket_number === number);
   if (!ticket) return;
-  document.getElementById("selected-number").textContent = ticket.number;
-  document.getElementById("selected-time").textContent = `Checked in at ${ticket.time}`;
-  document.getElementById("selected-status").textContent = ticket.status;
-  document.getElementById("selected-status").className = `pill ${ticket.status === "Called" || ticket.status === "In service" ? "called" : ticket.status === "Next to call" ? "next" : "waiting"}`;
-  document.getElementById("staff-action").textContent = ticket.status === "Waiting" || ticket.status === "Next to call" ? "Call patient →" : ticket.status === "Called" ? "Start service →" : ticket.status === "In service" ? "Complete visit ✓" : "Visit complete";
-  document.getElementById("staff-action").disabled = ticket.status === "Complete";
+  document.getElementById("selected-number").textContent = ticket.ticket_number;
+  const checkedIn = ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "Time unavailable";
+  document.getElementById("selected-time").textContent = `Checked in at ${checkedIn}`;
+  const status = document.getElementById("selected-status");
+  status.textContent = statusLabel(ticket.status);
+  status.className = `pill ${statusClass(ticket.status)}`;
+  document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
+  document.getElementById("staff-status").value = ticket.status;
+  document.getElementById("staff-save-status").disabled = false;
   renderQueue();
 }
-document.getElementById("staff-action").addEventListener("click", () => {
-  const ticket = queue.find(item => item.number === selectedTicket);
-  if (!ticket) return;
-  if (ticket.status === "Waiting" || ticket.status === "Next to call") {
-    queue.forEach(item => { if (item.status === "Called") item.status = "Waiting"; });
-    ticket.status = "Called";
-    notify(`${ticket.number} is now called (demo).`);
-  } else if (ticket.status === "Called") {
-    ticket.status = "In service";
-    notify(`Service started for ${ticket.number} (demo).`);
-  } else if (ticket.status === "In service") {
-    ticket.status = "Complete";
-    completed++;
-    notify(`${ticket.number} marked complete (demo).`);
+async function refreshStaffQueue() {
+  const result = await staffRequest("/api/staff/queue");
+  queue = result.queue || [];
+  completed = Math.max(0, (result.total || 0) - queue.length);
+  if (!queue.some(ticket => ticket.ticket_number === selectedTicket)) selectedTicket = "";
+  renderQueue();
+  if (selectedTicket) selectTicket(selectedTicket);
+}
+document.getElementById("staff-connect").addEventListener("click", async () => {
+  const token = document.getElementById("staff-token").value.trim();
+  if (!token) { notify("Enter the staff access token configured by the system administrator."); return; }
+  staffToken = token;
+  try {
+    await refreshStaffQueue();
+    notify("Staff queue connected.");
+  } catch (error) {
+    staffToken = "";
+    notify(error.message);
   }
-  selectTicket(selectedTicket);
+});
+document.getElementById("staff-search").addEventListener("click", async () => {
+  const id = document.getElementById("staff-search-id").value.trim().toUpperCase();
+  const output = document.getElementById("staff-search-result");
+  if (!staffToken) { output.textContent = "Connect to the staff console first."; return; }
+  if (!id) { output.textContent = "Enter a Queue ID."; return; }
+  try {
+    const result = await staffRequest(`/api/staff/tickets/${encodeURIComponent(id)}`);
+    const ticket = result.ticket;
+    output.textContent = `${ticket.ticket_number}: ${statusLabel(ticket.status)} · Priority score ${ticket.priority_score}`;
+    if (queue.some(row => row.ticket_number === ticket.ticket_number)) selectTicket(ticket.ticket_number);
+    else {
+      selectedTicket = "";
+      document.getElementById("selected-number").textContent = ticket.ticket_number;
+      document.getElementById("selected-time").textContent = `Checked in at ${new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
+      document.getElementById("selected-status").textContent = statusLabel(ticket.status);
+      document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
+      document.getElementById("staff-status").value = ticket.status;
+      document.getElementById("staff-save-status").disabled = false;
+    }
+  } catch (error) { output.textContent = error.message; }
+});
+document.getElementById("staff-save-status").addEventListener("click", async () => {
+  if (!selectedTicket) { notify("Select a patient from the queue before changing status."); return; }
+  const status = document.getElementById("staff-status").value;
+  try {
+    await staffRequest(`/api/staff/tickets/${encodeURIComponent(selectedTicket)}/status`, {
+      method: "PATCH", body: JSON.stringify({ status })
+    });
+    await refreshStaffQueue();
+    notify("Patient status saved.");
+  } catch (error) { notify(error.message); }
+});
+document.getElementById("staff-undo").addEventListener("click", async () => {
+  if (!staffToken) { notify("Connect to the staff console first."); return; }
+  try {
+    const result = await staffRequest("/api/staff/undo", { method: "POST" });
+    await refreshStaffQueue();
+    notify(result.message || "Previous status restored.");
+  } catch (error) { notify(error.message); }
 });
 document.getElementById("staff-next").addEventListener("click", () => {
-  const next = queue.find(item => item.status === "Next to call" || item.status === "Waiting");
-  if (!next) { notify("No waiting tickets in the demo queue."); return; }
-  selectTicket(next.number);
+  if (!queue.length) { notify("There are no patients waiting."); return; }
+  selectTicket(queue[0].ticket_number);
 });
 
 if (new URLSearchParams(window.location.search).get("mode") === "qr") {
