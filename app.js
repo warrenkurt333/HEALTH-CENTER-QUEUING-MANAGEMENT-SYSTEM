@@ -27,7 +27,7 @@ function notify(message) {
 switches.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); showView("kiosk"); }));
 document.getElementById("start-checkin").addEventListener("click", () => showView("form"));
-document.getElementById("scan-checkin").addEventListener("click", () => notify("QR scanning will be connected during the backend phase."));
+document.getElementById("scan-checkin").addEventListener("click", () => notify("Scan the clinic QR code with your phone camera. It opens this registration form."));
 document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showView("kiosk")));
 
 document.querySelectorAll('input[name="channel"]').forEach(input => input.addEventListener("change", () => {
@@ -41,29 +41,54 @@ document.querySelectorAll('input[name="channel"]').forEach(input => input.addEve
   contact.placeholder = isEmail ? "name@example.com" : "09XX XXX XXXX";
 }));
 
-document.getElementById("checkin-form").addEventListener("submit", event => {
+document.getElementById("checkin-form").addEventListener("submit", async event => {
   event.preventDefault();
   const first = document.getElementById("first-name").value.trim();
   const last = document.getElementById("last-name").value.trim();
   const contact = document.getElementById("contact").value.trim();
   const channel = document.querySelector('input[name="channel"]:checked').value;
   const error = document.getElementById("form-error");
+  const submitButton = event.currentTarget.querySelector('button[type="submit"]');
   if (!first || !last || !contact) { error.textContent = "Please complete all required fields."; return; }
   if (channel === "Email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { error.textContent = "Enter a valid email address."; return; }
-  if (channel === "SMS" && contact.replace(/\D/g, "").length < 10) { error.textContent = "Enter a valid mobile number."; return; }
+  if (channel === "SMS" && (contact.replace(/\D/g, "").length < 10 || contact.replace(/\D/g, "").length > 13)) { error.textContent = "Enter a valid mobile number."; return; }
+
   error.textContent = "";
-  currentTicket = `C-${String(nextTicketNumber++).padStart(3, "0")}`;
-  document.getElementById("issued-number").textContent = currentTicket;
-  document.getElementById("mobile-ticket-number").textContent = currentTicket;
-  document.getElementById("issued-ahead").textContent = "Walk-in care · 4 patients ahead";
-  document.getElementById("delivery-message").textContent = `Demo ticket created. Notification preference: ${channel}.`;
-  document.getElementById("ticket-channel").textContent = `Alerts via ${channel}`;
-  queue.push({ number: currentTicket, time: new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}), status: "Waiting" });
-  renderQueue();
-  showView("issued");
+  submitButton.disabled = true;
+  submitButton.textContent = "Creating ticket…";
+  try {
+    const response = await fetch("/api/check-ins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ firstName: first, lastName: last, channel, contact })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Check-in failed. Please try again.");
+
+    const ticket = result.ticket;
+    currentTicket = ticket.ticket_number;
+    document.getElementById("issued-number").textContent = currentTicket;
+    document.getElementById("mobile-ticket-number").textContent = currentTicket;
+    document.getElementById("issued-ahead").textContent = `Walk-in care · ${ticket.patients_ahead} patients ahead`;
+    document.getElementById("mobile-ahead").textContent = ticket.patients_ahead;
+    document.getElementById("delivery-message").textContent = "Your ticket is ready. Keep this number for your visit.";
+    document.getElementById("ticket-channel").textContent = `Notification preference: ${channel}`;
+    queue.push({
+      number: currentTicket,
+      time: new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
+      status: "Waiting"
+    });
+    renderQueue();
+    showView("issued");
+  } catch (requestError) {
+    error.textContent = requestError.message || "Unable to connect to the check-in service. Please try again or visit reception.";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerHTML = 'Generate my ticket <span>→</span>';
+  }
 });
 document.getElementById("finish-checkin").addEventListener("click", () => showView("ticket"));
-document.getElementById("change-channel").addEventListener("click", () => notify("Notification preferences will be editable when the backend is connected."));
+document.getElementById("change-channel").addEventListener("click", () => notify("To change your notification preference, please visit reception."));
 
 function renderQueue() {
   const rows = document.getElementById("queue-rows");
@@ -117,4 +142,8 @@ document.getElementById("staff-next").addEventListener("click", () => {
   if (!next) { notify("No waiting tickets in the demo queue."); return; }
   selectTicket(next.number);
 });
+
+if (new URLSearchParams(window.location.search).get("mode") === "qr") {
+  showView("form");
+}
 renderQueue();
