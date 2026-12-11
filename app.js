@@ -62,8 +62,24 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ firstName: first, lastName: last, channel, contact })
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Check-in failed. Please try again.");
+    const responseText = await response.text();
+    let result = {};
+
+    try {
+      result = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      throw new Error(
+        `Server returned an invalid response (HTTP ${response.status}). Check the Flask terminal for details.`
+      );
+    }
+
+    if (!response.ok) {
+      throw new Error(result.error || `Request failed (HTTP ${response.status}).`);
+    }
+
+    if (!result.ticket || !result.ticket.ticket_number) {
+      throw new Error("Server response is missing ticket information. Check the Flask terminal.");
+    }
 
     const ticket = result.ticket;
     currentTicket = ticket.ticket_number;
