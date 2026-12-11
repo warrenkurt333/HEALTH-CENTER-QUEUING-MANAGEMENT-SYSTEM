@@ -28,12 +28,13 @@ python -m venv .venv
 Windows PowerShell:
 
 ```powershell
+Copy-Item .env.example .env
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000.
+Edit `.env` to set the clinic QR destination when needed, then open http://127.0.0.1:5000.
 
 ## Clinic QR code
 
