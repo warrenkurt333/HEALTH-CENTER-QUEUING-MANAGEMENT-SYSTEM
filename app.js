@@ -56,13 +56,15 @@ birthDateInput.addEventListener("change", updateSeniorStatus);
 
 document.querySelectorAll('input[name="channel"]').forEach(input => input.addEventListener("change", () => {
   document.querySelectorAll(".channel").forEach(label => label.classList.toggle("selected", label.contains(input) && input.checked));
-  const isEmail = input.value === "Email";
-  document.getElementById("contact-label").innerHTML = isEmail ? "Email address <b>*</b>" : "Mobile number <b>*</b>";
+  const isGmail = input.value === "Email";
   const contact = document.getElementById("contact");
+  document.getElementById("contact-label").innerHTML = isGmail ? "Gmail Address <b>*</b>" : "Mobile Number <b>*</b>";
   contact.value = "";
-  contact.type = isEmail ? "email" : "tel";
-  contact.inputMode = isEmail ? "email" : "tel";
-  contact.placeholder = isEmail ? "name@example.com" : "09XX XXX XXXX";
+  contact.type = isGmail ? "email" : "tel";
+  contact.inputMode = isGmail ? "email" : "tel";
+  contact.autocomplete = isGmail ? "email" : "tel";
+  contact.placeholder = isGmail ? "name@gmail.com" : "09XX XXX XXXX";
+  contact.maxLength = isGmail ? 254 : 20;
 }));
 
 document.getElementById("checkin-form").addEventListener("submit", async event => {
