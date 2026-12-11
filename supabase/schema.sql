@@ -1,12 +1,20 @@
--- Run once in Supabase Dashboard -> SQL Editor.
--- Only the Flask backend should use the service-role secret key.
+-- Run in Supabase Dashboard -> SQL Editor.
+-- Existing installations: this script adds the new patient detail columns and
+-- replaces the registration RPC. The service-role key must remain server-side.
 
 create table if not exists public.check_ins (
     id bigint generated always as identity primary key,
     ticket_number text not null,
     queue_date date not null,
     first_name text not null,
+    middle_name text,
     last_name text not null,
+    sex text not null check (sex in ('Female', 'Male')),
+    date_of_birth date not null,
+    is_senior boolean not null default false,
+    is_pwd boolean not null default false,
+    is_pregnant boolean not null default false,
+    is_regular_patient boolean not null default false,
     notification_channel text not null check (notification_channel in ('SMS', 'Email')),
     contact text not null,
     status text not null default 'Waiting'
@@ -15,16 +23,32 @@ create table if not exists public.check_ins (
     constraint check_ins_daily_ticket_unique unique (queue_date, ticket_number)
 );
 
+alter table public.check_ins
+    add column if not exists middle_name text,
+    add column if not exists sex text,
+    add column if not exists date_of_birth date,
+    add column if not exists is_senior boolean not null default false,
+    add column if not exists is_pwd boolean not null default false,
+    add column if not exists is_pregnant boolean not null default false,
+    add column if not exists is_regular_patient boolean not null default false;
+
 create index if not exists check_ins_queue_order_idx
     on public.check_ins (queue_date, id);
 
 alter table public.check_ins enable row level security;
 
--- No public/anonymous policies: browser clients cannot read or write patient check-ins.
+-- Drop old RPC signature so existing deployments use the updated parameter list.
+drop function if exists public.register_patient(text, text, text, text, date, timestamptz);
 
 create or replace function public.register_patient(
     p_first_name text,
+    p_middle_name text,
     p_last_name text,
+    p_sex text,
+    p_date_of_birth date,
+    p_is_pwd boolean,
+    p_is_pregnant boolean,
+    p_is_regular_patient boolean,
     p_notification_channel text,
     p_contact text,
     p_queue_date date,
@@ -38,8 +62,17 @@ as $$
 declare
     v_count integer;
     v_ticket_number text;
+    v_is_senior boolean;
 begin
-    -- A transaction-scoped lock prevents duplicate ticket numbers on concurrent check-ins.
+    if p_sex not in ('Female', 'Male') then
+        raise exception 'Invalid sex value';
+    end if;
+    if p_date_of_birth > p_queue_date then
+        raise exception 'Date of birth cannot be in the future';
+    end if;
+
+    v_is_senior := age(p_queue_date, p_date_of_birth) >= interval '60 years';
+
     perform pg_advisory_xact_lock(hashtext(p_queue_date::text));
 
     select count(*)::integer into v_count
@@ -48,10 +81,13 @@ begin
     v_ticket_number := 'C-' || lpad((v_count + 1)::text, 3, '0');
 
     insert into public.check_ins (
-        ticket_number, queue_date, first_name, last_name,
+        ticket_number, queue_date, first_name, middle_name, last_name,
+        sex, date_of_birth, is_senior, is_pwd, is_pregnant, is_regular_patient,
         notification_channel, contact, status, checked_in_at
     ) values (
-        v_ticket_number, p_queue_date, p_first_name, p_last_name,
+        v_ticket_number, p_queue_date, p_first_name, p_middle_name, p_last_name,
+        p_sex, p_date_of_birth, v_is_senior, coalesce(p_is_pwd, false),
+        coalesce(p_is_pregnant, false), coalesce(p_is_regular_patient, false),
         p_notification_channel, p_contact, 'Waiting', p_checked_in_at
     );
 
@@ -59,13 +95,18 @@ begin
         'ticket_number', v_ticket_number,
         'status', 'Waiting',
         'patients_ahead', v_count,
-        'checked_in_at', p_checked_in_at
+        'checked_in_at', p_checked_in_at,
+        'is_senior', v_is_senior
     );
 end;
 $$;
 
-revoke all on function public.register_patient(text, text, text, text, date, timestamptz)
-    from public, anon, authenticated;
-grant execute on function public.register_patient(text, text, text, text, date, timestamptz)
-    to service_role;
+revoke all on function public.register_patient(
+    text, text, text, text, date, boolean, boolean, boolean,
+    text, text, date, timestamptz
+) from public, anon, authenticated;
+grant execute on function public.register_patient(
+    text, text, text, text, date, boolean, boolean, boolean,
+    text, text, date, timestamptz
+) to service_role;
 grant select, insert, update on public.check_ins to service_role;

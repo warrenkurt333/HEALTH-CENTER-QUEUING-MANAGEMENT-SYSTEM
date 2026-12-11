@@ -70,3 +70,12 @@ Run `pytest`. Tests use a fake Supabase client and do not need live Supabase cre
 ## Privacy and deployment
 
 Use fictional test records during development. The service-role key bypasses Row Level Security, so keep it on the server and never expose it in frontend code. Before real clinic use, add staff authentication and authorization, HTTPS, rate limiting, backups, retention rules, audit logging, and a privacy/security review. SMS/email delivery is not implemented; the selected notification channel is stored only.
+
+
+## Updated patient details form
+
+The check-in form collects first name, optional middle name, last name, sex, date of birth, and contact number. Senior-citizen status is calculated automatically from date of birth using age 60; PWD, pregnant, and regular-patient classifications are optional checkboxes.
+
+### Apply the database update
+
+After pulling the latest code, open Supabase Dashboard -> SQL Editor and run the updated `supabase/schema.sql`. It adds the new patient columns and replaces the `register_patient` RPC. The backend and SQL function must be updated together for registration to work.

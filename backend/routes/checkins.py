@@ -18,7 +18,13 @@ def register_patient():
     try:
         result = get_supabase_client().rpc("register_patient", {
             "p_first_name": payload["first_name"],
+            "p_middle_name": payload["middle_name"],
             "p_last_name": payload["last_name"],
+            "p_sex": payload["sex"],
+            "p_date_of_birth": payload["date_of_birth"],
+            "p_is_pwd": payload["is_pwd"],
+            "p_is_pregnant": payload["is_pregnant"],
+            "p_is_regular_patient": payload["is_regular_patient"],
             "p_notification_channel": payload["channel"],
             "p_contact": payload["contact"],
             "p_queue_date": now.date().isoformat(),
@@ -42,9 +48,7 @@ def register_patient():
             "ticket_number": ticket["ticket_number"],
             "status": ticket.get("status", "Waiting"),
             "patients_ahead": ticket.get("patients_ahead", 0),
-            "checked_in_at": ticket.get(
-                "checked_in_at", now.isoformat(timespec="seconds")
-            ),
+            "checked_in_at": ticket.get("checked_in_at", now.isoformat(timespec="seconds")),
             "notification_channel": payload["channel"],
         },
     }), 201

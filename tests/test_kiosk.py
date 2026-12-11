@@ -1,4 +1,5 @@
 import pytest
+from datetime import date
 
 from app import create_app
 
@@ -87,7 +88,13 @@ def client(supabase):
 def valid_patient(**overrides):
     data = {
         "firstName": "Alex",
+        "middleName": "Santos",
         "lastName": "Reyes",
+        "sex": "Female",
+        "dateOfBirth": "1998-04-12",
+        "isPwd": False,
+        "isPregnant": False,
+        "isRegularPatient": True,
         "channel": "SMS",
         "contact": "09171234567",
     }
@@ -128,6 +135,22 @@ def test_invalid_email_is_rejected(client):
         json=valid_patient(channel="Email", contact="not-an-email"),
     )
     assert response.status_code == 400
+
+
+def test_invalid_birth_date_is_rejected(client):
+    response = client.post("/api/check-ins", json=valid_patient(dateOfBirth="not-a-date"))
+    assert response.status_code == 400
+
+
+def test_future_birth_date_is_rejected(client):
+    response = client.post("/api/check-ins", json=valid_patient(dateOfBirth="2999-01-01"))
+    assert response.status_code == 400
+
+
+def test_senior_status_is_automatically_calculated():
+    from backend.utils.validation import calculate_senior_status
+    assert calculate_senior_status(date(1960, 1, 1), today=date(2026, 12, 12)) is True
+    assert calculate_senior_status(date(1967, 12, 13), today=date(2026, 12, 12)) is False
 
 
 def test_ticket_lookup_does_not_return_patient_contact(client):

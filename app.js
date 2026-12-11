@@ -30,6 +30,30 @@ document.getElementById("start-checkin").addEventListener("click", () => showVie
 document.getElementById("scan-checkin").addEventListener("click", () => notify("Scan the clinic QR code with your phone camera. It opens this registration form."));
 document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showView("kiosk")));
 
+const birthDateInput = document.getElementById("date-of-birth");
+const seniorStatus = document.getElementById("senior-status");
+const todayLocal = new Date();
+const todayString = [todayLocal.getFullYear(), String(todayLocal.getMonth() + 1).padStart(2, "0"), String(todayLocal.getDate()).padStart(2, "0")].join("-");
+birthDateInput.max = todayString;
+
+function isSeniorCitizen(dateValue) {
+  if (!dateValue) return false;
+  const birth = new Date(`${dateValue}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return false;
+  let age = todayLocal.getFullYear() - birth.getFullYear();
+  const beforeBirthday = todayLocal.getMonth() < birth.getMonth() ||
+    (todayLocal.getMonth() === birth.getMonth() && todayLocal.getDate() < birth.getDate());
+  if (beforeBirthday) age--;
+  return age >= 60;
+}
+
+function updateSeniorStatus() {
+  const senior = isSeniorCitizen(birthDateInput.value);
+  seniorStatus.textContent = senior ? "Senior citizen" : "Not detected";
+  seniorStatus.classList.toggle("is-senior", senior);
+}
+birthDateInput.addEventListener("change", updateSeniorStatus);
+
 document.querySelectorAll('input[name="channel"]').forEach(input => input.addEventListener("change", () => {
   document.querySelectorAll(".channel").forEach(label => label.classList.toggle("selected", label.contains(input) && input.checked));
   const isEmail = input.value === "Email";
@@ -44,12 +68,19 @@ document.querySelectorAll('input[name="channel"]').forEach(input => input.addEve
 document.getElementById("checkin-form").addEventListener("submit", async event => {
   event.preventDefault();
   const first = document.getElementById("first-name").value.trim();
+  const middle = document.getElementById("middle-name").value.trim();
   const last = document.getElementById("last-name").value.trim();
+  const sex = document.getElementById("sex").value;
+  const dateOfBirth = birthDateInput.value;
   const contact = document.getElementById("contact").value.trim();
   const channel = document.querySelector('input[name="channel"]:checked').value;
+  const isPwd = document.getElementById("is-pwd").checked;
+  const isPregnant = document.getElementById("is-pregnant").checked;
+  const isRegularPatient = document.getElementById("is-regular-patient").checked;
   const error = document.getElementById("form-error");
   const submitButton = event.currentTarget.querySelector('button[type="submit"]');
-  if (!first || !last || !contact) { error.textContent = "Please complete all required fields."; return; }
+  if (!first || !last || !sex || !dateOfBirth || !contact) { error.textContent = "Please complete all required fields."; return; }
+  if (new Date(`${dateOfBirth}T00:00:00`) > new Date(`${todayString}T00:00:00`)) { error.textContent = "Date of birth cannot be in the future."; return; }
   if (channel === "Email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { error.textContent = "Enter a valid email address."; return; }
   if (channel === "SMS" && (contact.replace(/\D/g, "").length < 10 || contact.replace(/\D/g, "").length > 13)) { error.textContent = "Enter a valid mobile number."; return; }
 
@@ -60,7 +91,18 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
     const response = await fetch("/api/check-ins", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName: first, lastName: last, channel, contact })
+      body: JSON.stringify({
+        firstName: first,
+        middleName: middle,
+        lastName: last,
+        sex,
+        dateOfBirth,
+        isPwd,
+        isPregnant,
+        isRegularPatient,
+        channel,
+        contact
+      })
     });
     const responseText = await response.text();
     let result = {};
