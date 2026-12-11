@@ -209,3 +209,19 @@ main,.prototype-bar{min-width:0}
 /* Reason-for-visit dropdown */
 .field select{height:46px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:#fff;color:var(--ink);font:500 15px Inter,sans-serif;outline:none}
 .field select:focus{border-color:var(--green);box-shadow:0 0 0 3px #09644818}
+
+
+/* Staff console: protected access, Queue ID search, and status management */
+.staff-auth,.staff-search{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.staff-auth>label,.staff-search>label,.staff-status-field{font-size:11px;font-weight:700;color:var(--muted)}
+.staff-auth-row{display:flex;gap:8px;align-items:center}
+.staff-auth-row input{min-width:0;flex:1;height:42px;border:1px solid var(--line);border-radius:9px;padding:0 12px;color:var(--ink);background:#fff}
+.staff-auth-row .button{min-height:42px;white-space:nowrap}
+.staff-search p{margin:0;color:var(--muted);font-size:11px;min-height:14px}
+.queue-empty{margin:0;padding:22px 14px;color:var(--muted);font-size:12px;text-align:center}
+.staff-status-field{display:grid;gap:7px;padding:0 16px;margin:0 0 8px}
+.staff-status-field select{width:100%;height:42px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 10px;color:var(--ink);font:500 12px Inter,sans-serif}
+.pill.missing{background:#fff0ed;color:#a13b32}
+.pill.complete{background:#eaf3ed;color:#426c52}
+.queue-row>span{font-variant-numeric:tabular-nums}
+@media(max-width:600px){.staff-auth-row{align-items:stretch;flex-direction:column}.staff-auth-row .button{width:100%}.staff-auth-row input{width:100%;min-height:42px}}
