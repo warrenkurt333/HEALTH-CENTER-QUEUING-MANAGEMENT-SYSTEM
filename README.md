@@ -1,16 +1,29 @@
 # Health Center Queue Management System
 
-Responsive patient kiosk and queue-management frontend with a Python Flask backend and Supabase PostgreSQL database.
+Responsive patient kiosk and queue-management frontend with a modular Python Flask backend and Supabase PostgreSQL database.
+
+## Project structure
+
+- `app.py` - WSGI/local development entry point (also used by Render).
+- `backend/__init__.py` - Flask application factory and blueprint registration.
+- `backend/config.py` - environment and application configuration.
+- `backend/extensions.py` - shared Supabase client creation.
+- `backend/routes/` - page, health, QR, patient check-in, and ticket endpoints.
+- `backend/utils/` - clinic timezone and request validation helpers.
+- `backend/services/` - business-service integration layer.
+- `index.html`, `styles.css`, `app.js` - separate frontend files.
+- `supabase/schema.sql` - database schema and ticket registration function.
+- `tests/` - automated backend tests.
 
 ## Supabase setup
 
 1. Create/open the Supabase project.
 2. In the Supabase Dashboard, open SQL Editor.
-3. Run the complete SQL script in supabase/schema.sql.
-4. Open Project Settings -> API Keys and copy the project URL and secret key.
-5. Keep the secret key only in the backend .env file. Never put it in app.js, HTML, or GitHub.
+3. Run the complete SQL script in `supabase/schema.sql`.
+4. Configure `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables.
+5. Keep the secret key only in the backend environment. Never put it in `app.js`, HTML, or GitHub.
 
-The SQL creates the check_ins table, enables Row Level Security without public policies, and creates the register_patient database function. The function allocates daily ticket numbers under a transaction lock.
+The SQL creates the `check_ins` table, enables Row Level Security without public policies, and creates the `register_patient` database function. The function allocates daily ticket numbers under a transaction lock.
 
 ## Run locally (Windows PowerShell)
 
@@ -18,12 +31,12 @@ Use Python 3.10 or newer.
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 Copy-Item .env.example .env
 pip install -r requirements.txt
 ```
 
-Edit .env and set SUPABASE_SECRET_KEY to your newly generated Supabase secret key. The project URL is already filled in.
+Edit `.env` and set your Supabase secret key. Do not commit `.env`.
 
 Start the backend:
 
@@ -33,20 +46,26 @@ python app.py
 
 Open http://127.0.0.1:5000.
 
-## QR code
+## Render deployment
 
-Open http://127.0.0.1:5000/api/kiosk/qr to display the QR image. For phone scanning, set PUBLIC_BASE_URL to an address reachable from the phone (clinic LAN IP for local testing or deployed HTTPS domain), then restart Flask.
+Keep the Render start command:
+
+```bash
+gunicorn app:app --bind 0.0.0.0:$PORT
+```
+
+Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `CLINIC_TIMEZONE=Asia/Manila`, and `PUBLIC_BASE_URL` in Render Environment settings.
 
 ## API
 
-- POST /api/check-ins - validates a registration and creates a daily ticket in Supabase.
-- GET /api/tickets/<ticket_number> - returns today's ticket status without patient name/contact.
-- GET /api/health - backend health check.
-- GET /api/kiosk/qr - QR code image.
+- `POST /api/check-ins` - validates a registration and creates a daily ticket in Supabase.
+- `GET /api/tickets/<ticket_number>` - returns today's ticket status without patient name/contact.
+- `GET /api/health` - backend health check.
+- `GET /api/kiosk/qr` - QR code image.
 
 ## Tests
 
-Run pytest. Tests use a fake Supabase client and do not need live Supabase credentials.
+Run `pytest`. Tests use a fake Supabase client and do not need live Supabase credentials.
 
 ## Privacy and deployment
 

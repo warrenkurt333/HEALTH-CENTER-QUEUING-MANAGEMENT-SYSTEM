@@ -1,0 +1,50 @@
+"""Patient registration endpoints."""
+from flask import Blueprint, current_app, jsonify, request
+
+from backend.extensions import get_supabase_client
+from backend.utils.time_utils import clinic_now
+from backend.utils.validation import validate_payload
+
+checkins_bp = Blueprint("checkins", __name__)
+
+
+@checkins_bp.post("/api/check-ins")
+def register_patient():
+    payload, error = validate_payload(request.get_json(silent=True))
+    if error:
+        return jsonify({"error": error}), 400
+
+    now = clinic_now(current_app.config["CLINIC_TIMEZONE"])
+    try:
+        result = get_supabase_client().rpc("register_patient", {
+            "p_first_name": payload["first_name"],
+            "p_last_name": payload["last_name"],
+            "p_notification_channel": payload["channel"],
+            "p_contact": payload["contact"],
+            "p_queue_date": now.date().isoformat(),
+            "p_checked_in_at": now.isoformat(timespec="seconds"),
+        }).execute()
+
+        ticket = result.data
+        if isinstance(ticket, list):
+            ticket = ticket[0] if ticket else None
+        if not isinstance(ticket, dict) or not ticket.get("ticket_number"):
+            raise RuntimeError("Supabase returned no ticket.")
+    except Exception:
+        current_app.logger.exception("Supabase patient registration failed")
+        return jsonify({
+            "error": "We couldn't complete check-in. Please try again or visit reception."
+        }), 503
+
+    return jsonify({
+        "message": "Check-in successful.",
+        "ticket": {
+            "ticket_number": ticket["ticket_number"],
+            "status": ticket.get("status", "Waiting"),
+            "patients_ahead": ticket.get("patients_ahead", 0),
+            "checked_in_at": ticket.get(
+                "checked_in_at", now.isoformat(timespec="seconds")
+            ),
+            "notification_channel": payload["channel"],
+        },
+    }), 201
