@@ -37,7 +37,7 @@ Copy-Item .env.example .env
 pip install -r requirements.txt
 ```
 
-Edit `.env` and set your Supabase secret key. Do not commit `.env`.
+Edit `.env` and set your Supabase secret key and a private staff token. Generate a token locally with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Do not commit `.env`.
 
 Start the backend:
 
@@ -81,7 +81,7 @@ Use fictional test records during development. The service-role key bypasses Row
 
 ## Updated patient details form
 
-The check-in form collects first name, optional middle name, last name, sex, date of birth, and contact number. Senior-citizen status is calculated automatically from date of birth using age 60; PWD, pregnant, and regular-patient classifications are optional checkboxes.
+The check-in form collects first name, optional middle name, last name, sex, date of birth, and contact number. Senior-citizen status is calculated automatically from date of birth using age 60. PWD and Pregnant are optional checkboxes; if neither applies, the patient is treated as Regular Patient.
 
 ### Apply the database update
 
@@ -90,7 +90,7 @@ After pulling the latest code, open Supabase Dashboard -> SQL Editor and run the
 
 ## Patient priority and reason for visit
 
-The check-in form includes PWD and Pregnant classifications and a required reason-for-visit dropdown. Priority is calculated by the server and revalidated by the Supabase registration function. Precedence is Senior Citizen (age 60+), PWD, Pregnant, then Regular Patient. The priority is stored with each check-in and returned with the ticket.
+The check-in form includes PWD and Pregnant classifications and a required reason-for-visit dropdown. The primary category label follows Senior Citizen (age 60+), PWD, Pregnant, then Regular Patient. The numeric priority score adds 2 for each applicable classification; if none apply, Regular Patient receives 1. The server calculates the score and Supabase independently validates and stores it.
 
 After updating the code, run the complete `supabase/schema.sql` in Supabase Dashboard -> SQL Editor before testing registrations. The reason-for-visit dropdown currently offers General consultation, Follow-up consultation, Maternal health, Child health, Immunization, Medical certificate, Wound care, and Other.
 
