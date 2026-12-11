@@ -217,6 +217,29 @@ def test_staff_queue_requires_staff_token(client):
     assert response.status_code == 401
 
 
+
+def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
+    from backend.utils.time_utils import clinic_now
+
+    queue_date = clinic_now("Asia/Manila").date().isoformat()
+    supabase.rows = [
+        {"id": 11, "ticket_number": "C-011", "queue_date": queue_date, "priority": "PWD",
+         "priority_score": 2, "status": "Waiting", "checked_in_at": "2026-12-12T08:00:00+08:00"},
+        {"id": 12, "ticket_number": "C-012", "queue_date": queue_date, "priority": "Senior Citizen",
+         "priority_score": 4, "status": "Waiting", "checked_in_at": "2026-12-12T08:01:00+08:00"},
+        {"id": 13, "ticket_number": "C-013", "queue_date": queue_date, "priority": "PWD",
+         "priority_score": 4, "status": "Waiting", "checked_in_at": "2026-12-12T08:02:00+08:00"},
+        {"id": 14, "ticket_number": "C-014", "queue_date": queue_date, "priority": "Senior Citizen",
+         "priority_score": 6, "status": "Waiting", "checked_in_at": "2026-12-12T08:03:00+08:00"},
+    ]
+    response = client.get("/api/staff/queue", headers={"X-Staff-Token": "test-staff-token"})
+
+    assert response.status_code == 200
+    assert [row["ticket_number"] for row in response.get_json()["queue"]] == [
+        "C-014", "C-012", "C-013", "C-011"
+    ]
+
+
 def test_staff_bst_search_status_update_and_undo(client, supabase):
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
     ticket_number = created["ticket"]["ticket_number"]
