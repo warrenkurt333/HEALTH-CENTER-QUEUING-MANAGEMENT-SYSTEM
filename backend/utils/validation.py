@@ -39,7 +39,7 @@ def calculate_priority_score(date_of_birth, is_pwd=False, is_pregnant=False, tod
     return score if score else 1
 
 
-def validate_payload(data):
+def validate_payload(data, today=None):
     if not isinstance(data, dict):
         return None, "Please submit your registration details."
 
@@ -70,7 +70,8 @@ def validate_payload(data):
         date_of_birth = date.fromisoformat(birth_value)
     except ValueError:
         return None, "Please enter a valid date of birth."
-    if date_of_birth > date.today():
+    today = today or date.today()
+    if date_of_birth > today:
         return None, "Date of birth cannot be in the future."
     if reason not in VALID_REASONS:
         return None, "Please select a valid reason for visit."
@@ -95,8 +96,8 @@ def validate_payload(data):
         "date_of_birth": date_of_birth.isoformat(),
         "is_pwd": is_pwd,
         "is_pregnant": is_pregnant,
-        "priority": calculate_priority(date_of_birth, is_pwd, is_pregnant),
-        "priority_score": calculate_priority_score(date_of_birth, is_pwd, is_pregnant),
+        "priority": calculate_priority(date_of_birth, is_pwd, is_pregnant, today=today),
+        "priority_score": calculate_priority_score(date_of_birth, is_pwd, is_pregnant, today=today),
         "reason_for_visit": reason,
         "channel": channel,
         "contact": contact,
