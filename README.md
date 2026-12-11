@@ -60,7 +60,8 @@ Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `STAFF_API_TOKEN`, `CLINIC_TIMEZONE=A
 ## API
 
 - `POST /api/check-ins` - validates a registration and creates a daily ticket in Supabase.
-- `GET /api/tickets/<ticket_number>` - returns today's ticket status without patient name/contact.
+- `GET /api/tickets/<ticket_number>` - returns today's ticket status and live patients-ahead count without patient name/contact.
+- `GET /api/public/queue` - returns sanitized now-serving and up-next Queue IDs for public displays.
 - `GET /api/health` - backend health check.
 - `GET /api/kiosk/qr` - QR code image.
 - `GET /api/staff/queue` - staff-only queue sorted by score descending, FIFO by database ID.
@@ -103,3 +104,12 @@ After updating the code, run the complete `supabase/schema.sql` in Supabase Dash
 - **Supabase:** remains the persistent source of truth; the queue and BST are rebuilt from database records.
 
 **Important limitation:** the current Undo stack is held in the Flask process memory. It can restore Supabase status while that process is running, but it is cleared by a server restart and is not shared between multiple server workers. Before production use, persist the undo-action history in PostgreSQL and add full staff accounts/role-based authorization. Do not expose the shared staff token to patients.
+
+
+## Live waitlist and patient notifications
+
+- The waiting-room display loads live data from `/api/public/queue` and refreshes every 5 seconds. Open `/?mode=display` on the clinic smart TV or a mobile browser.
+- The public endpoint returns only Queue IDs and statuses. It must never return patient names, contact details, birth dates, or classifications.
+- A patient can open `/?ticket=C-001` (replace with their own Queue ID) to view their ticket and refreshed queue position. The ticket page polls every 5 seconds while open.
+- Patients can select **Enable browser alerts**. With browser permission granted, the page can show an alert when the patient is up soon (two or fewer patients ahead) or their number is called. Browser alerts require the ticket page to remain open and the browser/device to allow notifications.
+- SMS delivery is not yet configured. The registration form stores the SMS/Gmail preference and contact, but actual text/email delivery needs a selected provider, server-side credentials, and delivery tests. Never place provider credentials in frontend files or GitHub.
