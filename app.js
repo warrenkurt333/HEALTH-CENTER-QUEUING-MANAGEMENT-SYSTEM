@@ -232,6 +232,7 @@ async function refreshPublicQueue() {
 window.setInterval(() => {
   if (document.getElementById("view-display").classList.contains("active")) refreshPublicQueue();
   if (document.getElementById("view-ticket").classList.contains("active")) refreshPatientTicket();
+  if (staffToken && document.getElementById("view-staff").classList.contains("active")) refreshStaffQueue().catch(() => {});
 }, 5000);
 
 function statusLabel(status) {
