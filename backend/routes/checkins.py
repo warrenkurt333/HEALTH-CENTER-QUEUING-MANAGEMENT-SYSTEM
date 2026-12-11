@@ -12,11 +12,10 @@ checkins_bp = Blueprint("checkins", __name__)
 
 @checkins_bp.post("/api/check-ins")
 def register_patient():
-    payload, error = validate_payload(request.get_json(silent=True))
+    now = clinic_now(current_app.config["CLINIC_TIMEZONE"])
+    payload, error = validate_payload(request.get_json(silent=True), today=now.date())
     if error:
         return jsonify({"error": error}), 400
-
-    now = clinic_now(current_app.config["CLINIC_TIMEZONE"])
     birth_date = date.fromisoformat(payload["date_of_birth"])
     payload["priority"] = calculate_priority(
         birth_date, payload["is_pwd"], payload["is_pregnant"], today=now.date()
