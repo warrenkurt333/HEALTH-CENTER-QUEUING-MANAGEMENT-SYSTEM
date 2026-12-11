@@ -205,6 +205,58 @@ def test_ticket_lookup_does_not_return_patient_contact(client):
     assert "first_name" not in body["ticket"]
 
 
+
+def test_public_queue_returns_live_queue_without_patient_personal_data(client, supabase):
+    from backend.utils.time_utils import clinic_now
+
+    queue_date = clinic_now("Asia/Manila").date().isoformat()
+    supabase.rows = [
+        {
+            "id": 1, "ticket_number": "C-001", "queue_date": queue_date,
+            "first_name": "Private", "last_name": "Patient",
+            "contact": "09170000000", "date_of_birth": "1990-01-01",
+            "priority_score": 4, "status": "Waiting",
+            "checked_in_at": "2026-12-12T08:00:00+08:00",
+        },
+        {
+            "id": 2, "ticket_number": "C-002", "queue_date": queue_date,
+            "first_name": "Another", "last_name": "Patient",
+            "contact": "09171111111", "date_of_birth": "1991-01-01",
+            "priority_score": 6, "status": "Called",
+            "checked_in_at": "2026-12-12T08:01:00+08:00",
+        },
+    ]
+
+    response = client.get("/api/public/queue")
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["now_serving"][0]["ticket_number"] == "C-002"
+    assert body["up_next"][0]["ticket_number"] == "C-001"
+    serialized = response.get_data(as_text=True)
+    assert "Private" not in serialized
+    assert "09170000000" not in serialized
+    assert "date_of_birth" not in serialized
+
+
+def test_patient_ticket_ahead_count_respects_priority_then_fifo(client, supabase):
+    from backend.utils.time_utils import clinic_now
+
+    queue_date = clinic_now("Asia/Manila").date().isoformat()
+    supabase.rows = [
+        {"id": 1, "ticket_number": "C-001", "queue_date": queue_date,
+         "priority_score": 2, "status": "Waiting", "checked_in_at": "2026-12-12T08:00:00+08:00"},
+        {"id": 2, "ticket_number": "C-002", "queue_date": queue_date,
+         "priority_score": 6, "status": "Waiting", "checked_in_at": "2026-12-12T08:01:00+08:00"},
+        {"id": 3, "ticket_number": "C-003", "queue_date": queue_date,
+         "priority_score": 4, "status": "Waiting", "checked_in_at": "2026-12-12T08:02:00+08:00"},
+    ]
+
+    response = client.get("/api/tickets/C-001")
+    assert response.status_code == 200
+    assert response.get_json()["ticket"]["patients_ahead"] == 2
+
+
 def test_qr_endpoint_returns_png(client):
     response = client.get("/api/kiosk/qr")
     assert response.status_code == 200
