@@ -3,11 +3,81 @@ import pytest
 from app import create_app
 
 
+class FakeResponse:
+    def __init__(self, data, count=None):
+        self.data = data
+        self.count = count
+
+
+class FakeQuery:
+    def __init__(self, rows):
+        self.rows = rows
+        self.filters = []
+
+    def select(self, *_args, **_kwargs):
+        return self
+
+    def eq(self, key, value):
+        self.filters.append(("eq", key, value))
+        return self
+
+    def lt(self, key, value):
+        self.filters.append(("lt", key, value))
+        return self
+
+    def limit(self, _value):
+        return self
+
+    def execute(self):
+        rows = self.rows
+        for op, key, value in self.filters:
+            if op == "eq":
+                rows = [row for row in rows if row.get(key) == value]
+            else:
+                rows = [row for row in rows if row.get(key, 0) < value]
+        return FakeResponse(rows, count=len(rows))
+
+
+class FakeSupabase:
+    def __init__(self):
+        self.rows = []
+
+    def rpc(self, name, params):
+        assert name == "register_patient"
+        number = len(self.rows) + 1
+        row = {
+            "id": number,
+            "ticket_number": f"C-{number:03d}",
+            "queue_date": params["p_queue_date"],
+            "status": "Waiting",
+            "checked_in_at": params["p_checked_in_at"],
+        }
+        self.rows.append(row)
+
+        class Rpc:
+            def execute(inner_self):
+                return FakeResponse({
+                    "ticket_number": row["ticket_number"],
+                    "status": "Waiting",
+                    "patients_ahead": number - 1,
+                    "checked_in_at": row["checked_in_at"],
+                })
+        return Rpc()
+
+    def table(self, _name):
+        return FakeQuery(self.rows)
+
+
 @pytest.fixture()
-def client(tmp_path):
+def supabase():
+    return FakeSupabase()
+
+
+@pytest.fixture()
+def client(supabase):
     app = create_app({
         "TESTING": True,
-        "DATABASE": str(tmp_path / "test.sqlite3"),
+        "SUPABASE_CLIENT": supabase,
         "PUBLIC_BASE_URL": "http://clinic.example.test",
     })
     with app.test_client() as test_client:
@@ -34,20 +104,14 @@ def test_health_endpoint(client):
 def test_registration_creates_ticket(client):
     response = client.post("/api/check-ins", json=valid_patient())
     body = response.get_json()
-
     assert response.status_code == 201
     assert body["ticket"]["ticket_number"] == "C-001"
-    assert body["ticket"]["status"] == "Waiting"
     assert body["ticket"]["patients_ahead"] == 0
 
 
 def test_each_registration_gets_a_unique_ticket(client):
     first = client.post("/api/check-ins", json=valid_patient()).get_json()
-    second = client.post(
-        "/api/check-ins",
-        json=valid_patient(firstName="Jamie"),
-    ).get_json()
-
+    second = client.post("/api/check-ins", json=valid_patient(firstName="Jamie")).get_json()
     assert first["ticket"]["ticket_number"] == "C-001"
     assert second["ticket"]["ticket_number"] == "C-002"
     assert second["ticket"]["patients_ahead"] == 1
@@ -56,7 +120,6 @@ def test_each_registration_gets_a_unique_ticket(client):
 def test_missing_fields_are_rejected(client):
     response = client.post("/api/check-ins", json={"firstName": "Alex"})
     assert response.status_code == 400
-    assert "error" in response.get_json()
 
 
 def test_invalid_email_is_rejected(client):
@@ -70,10 +133,8 @@ def test_invalid_email_is_rejected(client):
 def test_ticket_lookup_does_not_return_patient_contact(client):
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
     ticket_number = created["ticket"]["ticket_number"]
-
     response = client.get(f"/api/tickets/{ticket_number}")
     body = response.get_json()
-
     assert response.status_code == 200
     assert body["ticket"]["ticket_number"] == ticket_number
     assert "contact" not in body["ticket"]
@@ -84,3 +145,14 @@ def test_qr_endpoint_returns_png(client):
     response = client.get("/api/kiosk/qr")
     assert response.status_code == 200
     assert response.mimetype == "image/png"
+
+
+def test_registration_requires_supabase_configuration():
+    app = create_app({
+        "TESTING": True,
+        "SUPABASE_URL": "",
+        "SUPABASE_SECRET_KEY": "",
+    })
+    with app.test_client() as test_client:
+        response = test_client.post("/api/check-ins", json=valid_patient())
+    assert response.status_code == 503

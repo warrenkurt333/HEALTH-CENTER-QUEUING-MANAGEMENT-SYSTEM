@@ -1,7 +1,6 @@
 import io
 import os
 import re
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,41 +8,14 @@ from zoneinfo import ZoneInfo
 import qrcode
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file, send_from_directory
+from supabase import create_client
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 
 def clinic_now():
-    timezone = ZoneInfo(os.getenv("CLINIC_TIMEZONE", "Asia/Manila"))
-    return datetime.now(timezone)
-
-
-def get_db(db_path):
-    connection = sqlite3.connect(db_path, timeout=10)
-    connection.row_factory = sqlite3.Row
-    return connection
-
-
-def init_db(db_path):
-    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    with get_db(db_path) as connection:
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS check_ins (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ticket_number TEXT NOT NULL UNIQUE,
-                queue_date TEXT NOT NULL,
-                first_name TEXT NOT NULL,
-                last_name TEXT NOT NULL,
-                notification_channel TEXT NOT NULL,
-                contact TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'Waiting',
-                checked_in_at TEXT NOT NULL
-            )
-        """)
-        connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_check_ins_queue_date ON check_ins(queue_date, id)"
-        )
+    return datetime.now(ZoneInfo(os.getenv("CLINIC_TIMEZONE", "Asia/Manila")))
 
 
 def validate_payload(data):
@@ -85,15 +57,25 @@ def validate_payload(data):
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.update(
-        DATABASE=os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "health_center.sqlite3")),
         PUBLIC_BASE_URL=os.getenv("PUBLIC_BASE_URL", "").rstrip("/"),
+        SUPABASE_URL=os.getenv("SUPABASE_URL", ""),
+        SUPABASE_SECRET_KEY=os.getenv("SUPABASE_SECRET_KEY", ""),
+        SUPABASE_CLIENT=None,
         MAX_CONTENT_LENGTH=16 * 1024,
         JSON_SORT_KEYS=False,
     )
     if test_config:
         app.config.update(test_config)
 
-    init_db(app.config["DATABASE"])
+    def get_supabase():
+        client = app.config.get("SUPABASE_CLIENT")
+        if client is not None:
+            return client
+        url = app.config["SUPABASE_URL"]
+        key = app.config["SUPABASE_SECRET_KEY"]
+        if not url or not key:
+            raise RuntimeError("Supabase credentials are not configured.")
+        return create_client(url, key)
 
     @app.get("/")
     def home():
@@ -114,8 +96,7 @@ def create_app(test_config=None):
     @app.get("/api/kiosk/qr")
     def kiosk_qr():
         base_url = app.config["PUBLIC_BASE_URL"] or request.host_url.rstrip("/")
-        target_url = f"{base_url}/?mode=qr"
-        image = qrcode.make(target_url)
+        image = qrcode.make(f"{base_url}/?mode=qr")
         buffer = io.BytesIO()
         image.save(buffer, format="PNG")
         buffer.seek(0)
@@ -130,84 +111,71 @@ def create_app(test_config=None):
             return jsonify({"error": error}), 400
 
         now = clinic_now()
-        queue_date = now.date().isoformat()
-        checked_in_at = now.isoformat(timespec="seconds")
-
-        # BEGIN IMMEDIATE serializes ticket allocation so concurrent check-ins
-        # cannot receive the same daily ticket number.
-        connection = get_db(app.config["DATABASE"])
         try:
-            connection.execute("BEGIN IMMEDIATE")
-            count = connection.execute(
-                "SELECT COUNT(*) AS total FROM check_ins WHERE queue_date = ?",
-                (queue_date,),
-            ).fetchone()["total"]
-            ticket_number = f"C-{count + 1:03d}"
-            cursor = connection.execute(
-                """
-                INSERT INTO check_ins
-                    (ticket_number, queue_date, first_name, last_name,
-                     notification_channel, contact, status, checked_in_at)
-                VALUES (?, ?, ?, ?, ?, ?, 'Waiting', ?)
-                """,
-                (
-                    ticket_number, queue_date, payload["first_name"],
-                    payload["last_name"], payload["channel"],
-                    payload["contact"], checked_in_at,
-                ),
-            )
-            patients_ahead = count
-            connection.commit()
-        except sqlite3.Error:
-            connection.rollback()
-            app.logger.exception("Patient kiosk registration failed")
-            return jsonify({"error": "We couldn't complete check-in. Please try again or visit reception."}), 500
-        finally:
-            connection.close()
+            result = get_supabase().rpc("register_patient", {
+                "p_first_name": payload["first_name"],
+                "p_last_name": payload["last_name"],
+                "p_notification_channel": payload["channel"],
+                "p_contact": payload["contact"],
+                "p_queue_date": now.date().isoformat(),
+                "p_checked_in_at": now.isoformat(timespec="seconds"),
+            }).execute()
+            ticket = result.data
+            if isinstance(ticket, list):
+                ticket = ticket[0] if ticket else None
+            if not isinstance(ticket, dict) or not ticket.get("ticket_number"):
+                raise RuntimeError("Supabase returned no ticket.")
+        except Exception:
+            app.logger.exception("Supabase patient registration failed")
+            return jsonify({"error": "We couldn't complete check-in. Please try again or visit reception."}), 503
 
         return jsonify({
             "message": "Check-in successful.",
             "ticket": {
-                "ticket_number": ticket_number,
-                "status": "Waiting",
-                "patients_ahead": patients_ahead,
-                "checked_in_at": checked_in_at,
+                "ticket_number": ticket["ticket_number"],
+                "status": ticket.get("status", "Waiting"),
+                "patients_ahead": ticket.get("patients_ahead", 0),
+                "checked_in_at": ticket.get("checked_in_at", now.isoformat(timespec="seconds")),
                 "notification_channel": payload["channel"],
             },
         }), 201
 
     @app.get("/api/tickets/<ticket_number>")
     def get_ticket(ticket_number):
-        now = clinic_now()
-        with get_db(app.config["DATABASE"]) as connection:
-            ticket = connection.execute(
-                """
-                SELECT ticket_number, status, checked_in_at
-                FROM check_ins
-                WHERE ticket_number = ? AND queue_date = ?
-                """,
-                (ticket_number.upper(), now.date().isoformat()),
-            ).fetchone()
+        queue_date = clinic_now().date().isoformat()
+        try:
+            client = get_supabase()
+            result = (
+                client.table("check_ins")
+                .select("id,ticket_number,status,checked_in_at")
+                .eq("ticket_number", ticket_number.upper())
+                .eq("queue_date", queue_date)
+                .limit(1)
+                .execute()
+            )
+            ticket = result.data[0] if result.data else None
             if ticket is None:
                 return jsonify({"error": "Ticket not found for today."}), 404
-            ahead = connection.execute(
-                """
-                SELECT COUNT(*) AS total FROM check_ins
-                WHERE queue_date = ? AND id < (
-                    SELECT id FROM check_ins WHERE ticket_number = ? AND queue_date = ?
-                ) AND status = 'Waiting'
-                """,
-                (now.date().isoformat(), ticket_number.upper(), now.date().isoformat()),
-            ).fetchone()["total"]
 
-        return jsonify({
-            "ticket": {
-                "ticket_number": ticket["ticket_number"],
-                "status": ticket["status"],
-                "patients_ahead": ahead,
-                "checked_in_at": ticket["checked_in_at"],
-            }
-        })
+            ahead_result = (
+                client.table("check_ins")
+                .select("id", count="exact")
+                .eq("queue_date", queue_date)
+                .lt("id", ticket["id"])
+                .eq("status", "Waiting")
+                .execute()
+            )
+            patients_ahead = ahead_result.count or 0
+        except Exception:
+            app.logger.exception("Supabase ticket lookup failed")
+            return jsonify({"error": "Ticket status is temporarily unavailable."}), 503
+
+        return jsonify({"ticket": {
+            "ticket_number": ticket["ticket_number"],
+            "status": ticket["status"],
+            "patients_ahead": patients_ahead,
+            "checked_in_at": ticket["checked_in_at"],
+        }})
 
     return app
 
