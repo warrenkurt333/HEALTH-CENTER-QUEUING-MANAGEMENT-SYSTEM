@@ -13,6 +13,8 @@ function showView(name) {
   views.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
   switches.forEach(button => button.classList.toggle("active", button.dataset.view === name));
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (name === "display") refreshPublicQueue();
+  if (name === "ticket") refreshPatientTicket();
 }
 function notify(message) {
   toast.textContent = message;
@@ -142,6 +144,79 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
 document.getElementById("finish-checkin").addEventListener("click", () => showView("ticket"));
 document.getElementById("change-channel").addEventListener("click", () => notify("To change your notification preference, please visit reception."));
 
+let patientTicketSnapshot = null;
+
+function updatePatientTicketView(ticket) {
+  patientTicketSnapshot = ticket;
+  const status = ticket.status || "Waiting";
+  const ahead = Number(ticket.patients_ahead || 0);
+  document.getElementById("mobile-ahead").textContent = ahead;
+  const statusPill = document.getElementById("mobile-status");
+  statusPill.innerHTML = "";
+  const dot = document.createElement("i");
+  statusPill.appendChild(dot);
+  statusPill.append(document.createTextNode(status === "Waiting" ? " " + (ahead <= 2 ? "Up soon" : "Waiting") : status));
+  const note = document.getElementById("mobile-notification");
+  if (status === "Called") note.textContent = "Your number has been called. Please proceed to the designated area.";
+  else if (status === "In service") note.textContent = "Your visit is now in progress.";
+  else if (status === "Complete" || status === "Completed") note.textContent = "Your visit is marked complete. Thank you.";
+  else if (status === "Missing") note.textContent = "Please approach the health center staff for assistance.";
+  else if (ahead <= 2) note.textContent = "You are almost next. Please stay near the designated waiting area.";
+  else note.textContent = "Your queue position updates automatically while this page is open.";
+
+  const steps = [...document.querySelectorAll(".progress-steps .step")];
+  const activeIndex = status === "Complete" || status === "Completed" ? 3 :
+    status === "Called" || status === "In service" ? 2 : ahead <= 2 ? 1 : 0;
+  steps.forEach((step, index) => step.classList.toggle("current", index === activeIndex));
+}
+async function refreshPatientTicket() {
+  if (!currentTicket) return;
+  try {
+    const response = await fetch(`/api/tickets/${encodeURIComponent(currentTicket)}`, { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Ticket update unavailable.");
+    updatePatientTicketView(result.ticket);
+  } catch (error) {
+    document.getElementById("mobile-notification").textContent = "Live update temporarily unavailable. Your ticket remains saved.";
+  }
+}
+async function refreshPublicQueue() {
+  try {
+    const response = await fetch("/api/public/queue", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Queue update unavailable.");
+    const nowServing = result.now_serving && result.now_serving.length ? result.now_serving[0] : null;
+    document.getElementById("display-current").textContent = nowServing ? nowServing.ticket_number : "—";
+    const list = document.getElementById("display-up-next");
+    list.innerHTML = "";
+    if (!result.up_next || !result.up_next.length) {
+      const empty = document.createElement("p");
+      empty.className = "display-empty";
+      empty.textContent = "No patients are waiting.";
+      list.appendChild(empty);
+    } else {
+      result.up_next.forEach((ticket, index) => {
+        const row = document.createElement("div");
+        row.className = "up-next-row";
+        const number = document.createElement("strong");
+        number.textContent = ticket.ticket_number;
+        const label = document.createElement("span");
+        label.textContent = index === 0 ? "Next in queue" : "Waiting";
+        row.append(number, label);
+        list.appendChild(row);
+      });
+    }
+    document.getElementById("display-updated").textContent =
+      `Updated ${new Date(result.updated_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})} · ${result.waiting_count} waiting`;
+  } catch (error) {
+    document.getElementById("display-updated").textContent = "Live queue temporarily unavailable";
+  }
+}
+window.setInterval(() => {
+  if (document.getElementById("view-display").classList.contains("active")) refreshPublicQueue();
+  if (document.getElementById("view-ticket").classList.contains("active")) refreshPatientTicket();
+}, 5000);
+
 function statusLabel(status) {
   return status === "Waiting" ? "In Queue" : status === "Complete" ? "Completed" : status;
 }
@@ -268,7 +343,14 @@ document.getElementById("staff-next").addEventListener("click", () => {
   selectTicket(next.ticket_number);
 });
 
-if (new URLSearchParams(window.location.search).get("mode") === "qr") {
+const pageParams = new URLSearchParams(window.location.search);
+if (pageParams.get("mode") === "qr") {
   showView("form");
+} else if (pageParams.get("mode") === "display") {
+  showView("display");
+} else if (pageParams.get("ticket")) {
+  currentTicket = pageParams.get("ticket").trim().toUpperCase();
+  document.getElementById("mobile-ticket-number").textContent = currentTicket;
+  showView("ticket");
 }
 renderQueue();
