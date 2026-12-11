@@ -1,9 +1,11 @@
 """Patient registration endpoints."""
+from datetime import date
+
 from flask import Blueprint, current_app, jsonify, request
 
 from backend.services.supabase_service import get_supabase_client
 from backend.utils.time_utils import clinic_now
-from backend.utils.validation import validate_payload
+from backend.utils.validation import calculate_priority, calculate_priority_score, validate_payload
 
 checkins_bp = Blueprint("checkins", __name__)
 
@@ -15,6 +17,13 @@ def register_patient():
         return jsonify({"error": error}), 400
 
     now = clinic_now(current_app.config["CLINIC_TIMEZONE"])
+    birth_date = date.fromisoformat(payload["date_of_birth"])
+    payload["priority"] = calculate_priority(
+        birth_date, payload["is_pwd"], payload["is_pregnant"], today=now.date()
+    )
+    payload["priority_score"] = calculate_priority_score(
+        birth_date, payload["is_pwd"], payload["is_pregnant"], today=now.date()
+    )
     try:
         result = get_supabase_client().rpc("register_patient", {
             "p_first_name": payload["first_name"],
