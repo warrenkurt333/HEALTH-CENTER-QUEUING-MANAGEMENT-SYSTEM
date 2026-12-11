@@ -56,14 +56,24 @@
 
           <h2 class="form-section-title classification-title">Classification</h2>
           <div class="classification-list">
-            <label class="classification-option senior-option">
-              <span><strong>Senior Citizen</strong><small>Automatically detected from date of birth (60 years old and above).</small></span>
-              <span class="classification-status" id="senior-status">Not detected</span>
-            </label>
             <label class="classification-option"><span><strong>Person with Disability (PWD)</strong></span><input type="checkbox" id="is-pwd" name="isPwd"></label>
             <label class="classification-option"><span><strong>Pregnant</strong></span><input type="checkbox" id="is-pregnant" name="isPregnant"></label>
-            <label class="classification-option"><span><strong>Regular Patient</strong></span><input type="checkbox" id="is-regular-patient" name="isRegularPatient"></label>
           </div>
+
+          <h2 class="form-section-title">Reason for Visit</h2>
+          <label class="field full-field"><span>Choose reason for visit <b>*</b></span>
+            <select id="reason-for-visit" name="reasonForVisit" required>
+              <option value="">Select reason for visit</option>
+              <option value="General consultation">General consultation</option>
+              <option value="Follow-up consultation">Follow-up consultation</option>
+              <option value="Maternal health">Maternal health</option>
+              <option value="Child health">Child health</option>
+              <option value="Immunization">Immunization</option>
+              <option value="Medical certificate">Medical certificate</option>
+              <option value="Wound care">Wound care</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
 
           <fieldset class="channel-field">
             <legend>Notify me by <b>*</b></legend>

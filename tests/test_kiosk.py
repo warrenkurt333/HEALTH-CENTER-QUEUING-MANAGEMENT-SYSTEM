@@ -94,7 +94,7 @@ def valid_patient(**overrides):
         "dateOfBirth": "1998-04-12",
         "isPwd": False,
         "isPregnant": False,
-        "isRegularPatient": True,
+        "reasonForVisit": "General consultation",
         "channel": "SMS",
         "contact": "09171234567",
     }
@@ -147,10 +147,25 @@ def test_future_birth_date_is_rejected(client):
     assert response.status_code == 400
 
 
-def test_senior_status_is_automatically_calculated():
-    from backend.utils.validation import calculate_senior_status
-    assert calculate_senior_status(date(1960, 1, 1), today=date(2026, 12, 12)) is True
-    assert calculate_senior_status(date(1967, 12, 13), today=date(2026, 12, 12)) is False
+def test_priority_is_automatically_calculated():
+    from backend.utils.validation import calculate_priority
+    today = date(2026, 12, 12)
+    assert calculate_priority(date(1960, 1, 1), today=today) == "Senior Citizen"
+    assert calculate_priority(date(1990, 1, 1), is_pwd=True, today=today) == "PWD"
+    assert calculate_priority(date(1990, 1, 1), is_pregnant=True, today=today) == "Pregnant"
+    assert calculate_priority(date(1990, 1, 1), today=today) == "Regular Patient"
+
+
+def test_senior_priority_takes_precedence_over_pwd_and_pregnancy():
+    from backend.utils.validation import calculate_priority
+    assert calculate_priority(date(1960, 1, 1), True, True, today=date(2026, 12, 12)) == "Senior Citizen"
+
+
+def test_reason_for_visit_is_required_and_validated(client):
+    missing = client.post("/api/check-ins", json=valid_patient(reasonForVisit=""))
+    invalid = client.post("/api/check-ins", json=valid_patient(reasonForVisit="Unlisted reason"))
+    assert missing.status_code == 400
+    assert invalid.status_code == 400
 
 
 def test_ticket_lookup_does_not_return_patient_contact(client):

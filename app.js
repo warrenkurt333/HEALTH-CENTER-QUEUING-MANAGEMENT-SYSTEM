@@ -76,10 +76,10 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
   const channel = document.querySelector('input[name="channel"]:checked').value;
   const isPwd = document.getElementById("is-pwd").checked;
   const isPregnant = document.getElementById("is-pregnant").checked;
-  const isRegularPatient = document.getElementById("is-regular-patient").checked;
+  const reasonForVisit = document.getElementById("reason-for-visit").value;
   const error = document.getElementById("form-error");
   const submitButton = event.currentTarget.querySelector('button[type="submit"]');
-  if (!first || !last || !sex || !dateOfBirth || !contact) { error.textContent = "Please complete all required fields."; return; }
+  if (!first || !last || !sex || !dateOfBirth || !contact || !reasonForVisit) { error.textContent = "Please complete all required fields."; return; }
   if (new Date(`${dateOfBirth}T00:00:00`) > new Date(`${todayString}T00:00:00`)) { error.textContent = "Date of birth cannot be in the future."; return; }
   if (channel === "Email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { error.textContent = "Enter a valid email address."; return; }
   if (channel === "SMS" && (contact.replace(/\D/g, "").length < 10 || contact.replace(/\D/g, "").length > 13)) { error.textContent = "Enter a valid mobile number."; return; }
@@ -99,7 +99,7 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
         dateOfBirth,
         isPwd,
         isPregnant,
-        isRegularPatient,
+        reasonForVisit,
         channel,
         contact
       })
@@ -129,12 +129,13 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
     document.getElementById("mobile-ticket-number").textContent = currentTicket;
     document.getElementById("issued-ahead").textContent = `Walk-in care · ${ticket.patients_ahead} patients ahead`;
     document.getElementById("mobile-ahead").textContent = ticket.patients_ahead;
-    document.getElementById("delivery-message").textContent = "Your ticket is ready. Keep this number for your visit.";
+    document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. Reason: ${ticket.reason_for_visit}.`;
     document.getElementById("ticket-channel").textContent = `Notification preference: ${channel}`;
     queue.push({
       number: currentTicket,
       time: new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),
-      status: "Waiting"
+      status: "Waiting",
+      priority: ticket.priority
     });
     renderQueue();
     showView("issued");

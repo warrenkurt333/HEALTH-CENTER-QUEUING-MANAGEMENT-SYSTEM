@@ -1,15 +1,35 @@
-"""Validation for patient check-in payloads."""
+"""Validation and server-side patient priority calculation."""
 import re
 from datetime import date
 
+VALID_REASONS = {
+    "General consultation",
+    "Follow-up consultation",
+    "Maternal health",
+    "Child health",
+    "Immunization",
+    "Medical certificate",
+    "Wound care",
+    "Other",
+}
 
-def calculate_senior_status(date_of_birth, today=None):
-    """Determine senior-citizen status using age 60 as of the clinic date."""
+
+def calculate_age(date_of_birth, today=None):
     today = today or date.today()
-    age = today.year - date_of_birth.year - (
+    return today.year - date_of_birth.year - (
         (today.month, today.day) < (date_of_birth.month, date_of_birth.day)
     )
-    return age >= 60
+
+
+def calculate_priority(date_of_birth, is_pwd=False, is_pregnant=False, today=None):
+    """Apply precedence: Senior Citizen, then PWD, then Pregnant, then Regular Patient."""
+    if calculate_age(date_of_birth, today) >= 60:
+        return "Senior Citizen"
+    if is_pwd:
+        return "PWD"
+    if is_pregnant:
+        return "Pregnant"
+    return "Regular Patient"
 
 
 def validate_payload(data):
@@ -21,10 +41,11 @@ def validate_payload(data):
     last_name = str(data.get("lastName", "")).strip()
     sex = str(data.get("sex", "")).strip()
     birth_value = str(data.get("dateOfBirth", "")).strip()
+    reason = str(data.get("reasonForVisit", "")).strip()
     channel = str(data.get("channel", "")).strip()
     contact = str(data.get("contact", "")).strip()
 
-    if not first_name or not last_name or not sex or not birth_value or not contact or not channel:
+    if not first_name or not last_name or not sex or not birth_value or not contact or not channel or not reason:
         return None, "Please complete all required fields."
     if any(len(name) > 60 for name in (first_name, middle_name, last_name)):
         return None, "Names must be 60 characters or fewer."
@@ -44,6 +65,8 @@ def validate_payload(data):
         return None, "Please enter a valid date of birth."
     if date_of_birth > date.today():
         return None, "Date of birth cannot be in the future."
+    if reason not in VALID_REASONS:
+        return None, "Please select a valid reason for visit."
 
     if channel == "Email":
         if len(contact) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", contact):
@@ -55,16 +78,18 @@ def validate_payload(data):
     else:
         return None, "Choose SMS or Email as your notification preference."
 
+    is_pwd = data.get("isPwd") is True
+    is_pregnant = data.get("isPregnant") is True
     return {
         "first_name": first_name,
         "middle_name": middle_name or None,
         "last_name": last_name,
         "sex": sex,
         "date_of_birth": date_of_birth.isoformat(),
-        "is_senior": calculate_senior_status(date_of_birth),
-        "is_pwd": bool(data.get("isPwd", False)),
-        "is_pregnant": bool(data.get("isPregnant", False)),
-        "is_regular_patient": bool(data.get("isRegularPatient", False)),
+        "is_pwd": is_pwd,
+        "is_pregnant": is_pregnant,
+        "priority": calculate_priority(date_of_birth, is_pwd, is_pregnant),
+        "reason_for_visit": reason,
         "channel": channel,
         "contact": contact,
     }, None

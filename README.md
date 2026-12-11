@@ -79,3 +79,10 @@ The check-in form collects first name, optional middle name, last name, sex, dat
 ### Apply the database update
 
 After pulling the latest code, open Supabase Dashboard -> SQL Editor and run the updated `supabase/schema.sql`. It adds the new patient columns and replaces the `register_patient` RPC. The backend and SQL function must be updated together for registration to work.
+
+
+## Patient priority and reason for visit
+
+The check-in form includes PWD and Pregnant classifications and a required reason-for-visit dropdown. Priority is calculated by the server and revalidated by the Supabase registration function. Precedence is Senior Citizen (age 60+), PWD, Pregnant, then Regular Patient. The priority is stored with each check-in and returned with the ticket.
+
+After updating the code, run the complete `supabase/schema.sql` in Supabase Dashboard -> SQL Editor before testing registrations. The reason-for-visit dropdown currently offers General consultation, Follow-up consultation, Maternal health, Child health, Immunization, Medical certificate, Wound care, and Other.

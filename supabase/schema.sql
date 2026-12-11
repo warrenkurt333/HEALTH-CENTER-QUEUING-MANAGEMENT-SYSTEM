@@ -1,6 +1,5 @@
 -- Run in Supabase Dashboard -> SQL Editor.
--- Existing installations: this script adds the new patient detail columns and
--- replaces the registration RPC. The service-role key must remain server-side.
+-- Adds reason for visit and system-calculated priority to patient check-ins.
 
 create table if not exists public.check_ins (
     id bigint generated always as identity primary key,
@@ -14,7 +13,9 @@ create table if not exists public.check_ins (
     is_senior boolean not null default false,
     is_pwd boolean not null default false,
     is_pregnant boolean not null default false,
-    is_regular_patient boolean not null default false,
+    priority text not null default 'Regular Patient'
+        check (priority in ('Senior Citizen', 'PWD', 'Pregnant', 'Regular Patient')),
+    reason_for_visit text not null,
     notification_channel text not null check (notification_channel in ('SMS', 'Email')),
     contact text not null,
     status text not null default 'Waiting'
@@ -30,15 +31,19 @@ alter table public.check_ins
     add column if not exists is_senior boolean not null default false,
     add column if not exists is_pwd boolean not null default false,
     add column if not exists is_pregnant boolean not null default false,
-    add column if not exists is_regular_patient boolean not null default false;
+    add column if not exists priority text not null default 'Regular Patient',
+    add column if not exists reason_for_visit text;
 
 create index if not exists check_ins_queue_order_idx
     on public.check_ins (queue_date, id);
 
+create index if not exists check_ins_priority_idx
+    on public.check_ins (queue_date, priority, id);
+
 alter table public.check_ins enable row level security;
 
--- Drop old RPC signature so existing deployments use the updated parameter list.
 drop function if exists public.register_patient(text, text, text, text, date, timestamptz);
+drop function if exists public.register_patient(text, text, text, text, date, boolean, boolean, boolean, text, text, date, timestamptz);
 
 create or replace function public.register_patient(
     p_first_name text,
@@ -48,7 +53,8 @@ create or replace function public.register_patient(
     p_date_of_birth date,
     p_is_pwd boolean,
     p_is_pregnant boolean,
-    p_is_regular_patient boolean,
+    p_priority text,
+    p_reason_for_visit text,
     p_notification_channel text,
     p_contact text,
     p_queue_date date,
@@ -63,6 +69,7 @@ declare
     v_count integer;
     v_ticket_number text;
     v_is_senior boolean;
+    v_priority text;
 begin
     if p_sex not in ('Female', 'Male') then
         raise exception 'Invalid sex value';
@@ -72,6 +79,16 @@ begin
     end if;
 
     v_is_senior := age(p_queue_date, p_date_of_birth) >= interval '60 years';
+    v_priority := case
+        when v_is_senior then 'Senior Citizen'
+        when coalesce(p_is_pwd, false) then 'PWD'
+        when coalesce(p_is_pregnant, false) then 'Pregnant'
+        else 'Regular Patient'
+    end;
+
+    if p_priority <> v_priority then
+        raise exception 'Priority value does not match patient details';
+    end if;
 
     perform pg_advisory_xact_lock(hashtext(p_queue_date::text));
 
@@ -82,12 +99,12 @@ begin
 
     insert into public.check_ins (
         ticket_number, queue_date, first_name, middle_name, last_name,
-        sex, date_of_birth, is_senior, is_pwd, is_pregnant, is_regular_patient,
-        notification_channel, contact, status, checked_in_at
+        sex, date_of_birth, is_senior, is_pwd, is_pregnant, priority,
+        reason_for_visit, notification_channel, contact, status, checked_in_at
     ) values (
         v_ticket_number, p_queue_date, p_first_name, p_middle_name, p_last_name,
         p_sex, p_date_of_birth, v_is_senior, coalesce(p_is_pwd, false),
-        coalesce(p_is_pregnant, false), coalesce(p_is_regular_patient, false),
+        coalesce(p_is_pregnant, false), v_priority, p_reason_for_visit,
         p_notification_channel, p_contact, 'Waiting', p_checked_in_at
     );
 
@@ -96,17 +113,17 @@ begin
         'status', 'Waiting',
         'patients_ahead', v_count,
         'checked_in_at', p_checked_in_at,
-        'is_senior', v_is_senior
+        'priority', v_priority
     );
 end;
 $$;
 
 revoke all on function public.register_patient(
-    text, text, text, text, date, boolean, boolean, boolean,
+    text, text, text, text, date, boolean, boolean, text, text,
     text, text, date, timestamptz
 ) from public, anon, authenticated;
 grant execute on function public.register_patient(
-    text, text, text, text, date, boolean, boolean, boolean,
+    text, text, text, text, date, boolean, boolean, text, text,
     text, text, date, timestamptz
 ) to service_role;
 grant select, insert, update on public.check_ins to service_role;

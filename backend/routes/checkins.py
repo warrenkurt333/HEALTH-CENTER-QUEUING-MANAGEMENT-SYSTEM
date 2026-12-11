@@ -24,7 +24,8 @@ def register_patient():
             "p_date_of_birth": payload["date_of_birth"],
             "p_is_pwd": payload["is_pwd"],
             "p_is_pregnant": payload["is_pregnant"],
-            "p_is_regular_patient": payload["is_regular_patient"],
+            "p_priority": payload["priority"],
+            "p_reason_for_visit": payload["reason_for_visit"],
             "p_notification_channel": payload["channel"],
             "p_contact": payload["contact"],
             "p_queue_date": now.date().isoformat(),
@@ -50,5 +51,7 @@ def register_patient():
             "patients_ahead": ticket.get("patients_ahead", 0),
             "checked_in_at": ticket.get("checked_in_at", now.isoformat(timespec="seconds")),
             "notification_channel": payload["channel"],
+            "priority": ticket.get("priority", payload["priority"]),
+            "reason_for_visit": payload["reason_for_visit"],
         },
     }), 201
