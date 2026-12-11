@@ -22,7 +22,7 @@ def calculate_age(date_of_birth, today=None):
 
 
 def calculate_priority(date_of_birth, is_pwd=False, is_pregnant=False, today=None):
-    """Apply precedence: Senior Citizen, then PWD, then Pregnant, then Regular Patient."""
+    """Return the primary classification label for display."""
     if calculate_age(date_of_birth, today) >= 60:
         return "Senior Citizen"
     if is_pwd:
@@ -30,6 +30,13 @@ def calculate_priority(date_of_birth, is_pwd=False, is_pregnant=False, today=Non
     if is_pregnant:
         return "Pregnant"
     return "Regular Patient"
+
+
+def calculate_priority_score(date_of_birth, is_pwd=False, is_pregnant=False, today=None):
+    """Add two points per applicable priority classification; otherwise one."""
+    is_senior = calculate_age(date_of_birth, today) >= 60
+    score = 2 * (int(is_senior) + int(bool(is_pwd)) + int(bool(is_pregnant)))
+    return score if score else 1
 
 
 def validate_payload(data):
@@ -89,6 +96,7 @@ def validate_payload(data):
         "is_pwd": is_pwd,
         "is_pregnant": is_pregnant,
         "priority": calculate_priority(date_of_birth, is_pwd, is_pregnant),
+        "priority_score": calculate_priority_score(date_of_birth, is_pwd, is_pregnant),
         "reason_for_visit": reason,
         "channel": channel,
         "contact": contact,
