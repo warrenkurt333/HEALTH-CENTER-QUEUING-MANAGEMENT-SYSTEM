@@ -42,6 +42,19 @@ alter table public.check_ins
     add constraint check_ins_status_check
     check (status in ('Waiting', 'Called', 'In service', 'Complete', 'Missing'));
 
+alter table public.check_ins
+    drop constraint if exists check_ins_priority_score_check;
+alter table public.check_ins
+    add constraint check_ins_priority_score_check check (priority_score >= 1);
+
+-- Backfill scores for records created before additive scoring was introduced.
+update public.check_ins
+   set priority_score = case
+       when (is_senior or is_pwd or is_pregnant)
+       then 2 * (is_senior::integer + is_pwd::integer + is_pregnant::integer)
+       else 1
+   end;
+
 create index if not exists check_ins_queue_order_idx
     on public.check_ins (queue_date, id);
 
