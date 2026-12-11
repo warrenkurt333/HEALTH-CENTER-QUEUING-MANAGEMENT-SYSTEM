@@ -7,6 +7,7 @@ from backend.routes.health import health_bp
 from backend.routes.pages import pages_bp
 from backend.routes.kiosk import kiosk_bp
 from backend.routes.tickets import tickets_bp
+from backend.routes.staff import staff_bp
 
 
 def create_app(test_config=None):
@@ -26,5 +27,6 @@ def create_app(test_config=None):
     app.register_blueprint(kiosk_bp)
     app.register_blueprint(checkins_bp)
     app.register_blueprint(tickets_bp)
+    app.register_blueprint(staff_bp)
 
     return app
