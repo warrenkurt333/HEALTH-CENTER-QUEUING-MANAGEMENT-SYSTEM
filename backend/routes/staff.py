@@ -1,0 +1,141 @@
+"""Staff queue management endpoints backed by Supabase and in-memory data structures."""
+import hmac
+
+from flask import Blueprint, current_app, jsonify, request
+
+from backend.services.queue_structures import UndoStack, build_queue_structures
+from backend.services.supabase_service import get_supabase_client
+from backend.utils.time_utils import clinic_now
+
+staff_bp = Blueprint("staff", __name__)
+undo_stack = UndoStack()
+
+ACTIVE_STATUSES = {"Waiting", "Called", "In service"}
+ALLOWED_STATUSES = ACTIVE_STATUSES | {"Complete", "Missing"}
+STATUS_ALIASES = {"In Queue": "Waiting", "Completed": "Complete"}
+
+
+def _authorized():
+    configured = current_app.config.get("STAFF_API_TOKEN", "")
+    supplied = request.headers.get("X-Staff-Token", "")
+    return bool(configured) and bool(supplied) and hmac.compare_digest(configured, supplied)
+
+
+def _staff_guard():
+    if not _authorized():
+        return jsonify({"error": "Staff authorization is required."}), 401
+    return None
+
+
+def _today_records():
+    queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
+    result = (
+        get_supabase_client()
+        .table("check_ins")
+        .select("id,ticket_number,priority,priority_score,status,checked_in_at,reason_for_visit")
+        .eq("queue_date", queue_date)
+        .execute()
+    )
+    return queue_date, result.data or []
+
+
+@staff_bp.get("/api/staff/queue")
+def get_staff_queue():
+    denied = _staff_guard()
+    if denied:
+        return denied
+    try:
+        _queue_date, records = _today_records()
+        priority_queue, _tree = build_queue_structures(records)
+        return jsonify({"queue": priority_queue.to_list(), "total": len(records)})
+    except Exception:
+        current_app.logger.exception("Staff queue retrieval failed")
+        return jsonify({"error": "The staff queue is temporarily unavailable."}), 503
+
+
+@staff_bp.get("/api/staff/tickets/<ticket_number>")
+def search_staff_ticket(ticket_number):
+    denied = _staff_guard()
+    if denied:
+        return denied
+    try:
+        _queue_date, records = _today_records()
+        _queue, tree = build_queue_structures(records)
+        ticket = tree.search(ticket_number.upper())
+        if ticket is None:
+            return jsonify({"error": "Queue ID was not found for today."}), 404
+        return jsonify({"ticket": ticket})
+    except Exception:
+        current_app.logger.exception("Staff ticket search failed")
+        return jsonify({"error": "Ticket search is temporarily unavailable."}), 503
+
+
+@staff_bp.patch("/api/staff/tickets/<ticket_number>/status")
+def update_staff_ticket_status(ticket_number):
+    denied = _staff_guard()
+    if denied:
+        return denied
+    body = request.get_json(silent=True) or {}
+    requested_status = str(body.get("status", "")).strip()
+    new_status = STATUS_ALIASES.get(requested_status, requested_status)
+    if new_status not in ALLOWED_STATUSES:
+        return jsonify({"error": "Choose In Queue, Called, In service, Completed, or Missing."}), 400
+
+    try:
+        _queue_date, records = _today_records()
+        _queue, tree = build_queue_structures(records)
+        ticket = tree.search(ticket_number.upper())
+        if ticket is None:
+            return jsonify({"error": "Queue ID was not found for today."}), 404
+        old_status = ticket["status"]
+        if old_status == new_status:
+            return jsonify({"ticket": ticket, "message": "Status is unchanged."})
+        result = (
+            get_supabase_client()
+            .table("check_ins")
+            .update({"status": new_status})
+            .eq("id", ticket["id"])
+            .execute()
+        )
+        if result.data is not None and not result.data:
+            raise RuntimeError("Supabase did not update the queue record.")
+        undo_stack.push({
+            "id": ticket["id"],
+            "ticket_number": ticket["ticket_number"],
+            "old_status": old_status,
+            "new_status": new_status,
+        })
+        ticket["status"] = new_status
+        return jsonify({"ticket": ticket, "message": "Queue status updated."})
+    except Exception:
+        current_app.logger.exception("Staff ticket status update failed")
+        return jsonify({"error": "The status could not be updated."}), 503
+
+
+@staff_bp.post("/api/staff/undo")
+def undo_staff_action():
+    denied = _staff_guard()
+    if denied:
+        return denied
+    action = undo_stack.pop()
+    if action is None:
+        return jsonify({"error": "There are no recent changes to undo."}), 409
+    try:
+        result = (
+            get_supabase_client()
+            .table("check_ins")
+            .update({"status": action["old_status"]})
+            .eq("id", action["id"])
+            .execute()
+        )
+        if result.data is not None and not result.data:
+            raise RuntimeError("Supabase did not restore the queue record.")
+        return jsonify({
+            "message": "The previous status was restored.",
+            "ticket_number": action["ticket_number"],
+            "status": action["old_status"],
+        })
+    except Exception:
+        undo_stack.push(action)
+        current_app.logger.exception("Staff undo failed")
+        return jsonify({"error": "Undo failed. The change remains in the queue."}), 503
