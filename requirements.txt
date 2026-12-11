@@ -1,0 +1,13 @@
+# Flask application and production server
+Flask
+ gunicorn
+
+# Supabase database client and environment configuration
+supabase
+python-dotenv
+
+# Asia/Manila timezone database support
+tzdata
+
+# QR code generation
+qrcode[pil]
