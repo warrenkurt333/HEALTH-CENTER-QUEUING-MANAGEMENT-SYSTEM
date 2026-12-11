@@ -51,7 +51,6 @@
             <label class="field"><span>Last Name <b>*</b></span><input id="last-name" name="lastName" autocomplete="family-name" placeholder="Enter last name" maxlength="60" required></label>
             <label class="field"><span>Sex <b>*</b></span><select id="sex" name="sex" required><option value="">Select sex</option><option value="Female">Female</option><option value="Male">Male</option></select></label>
             <label class="field"><span>Date of Birth <b>*</b></span><input id="date-of-birth" name="dateOfBirth" type="date" autocomplete="bday" required></label>
-            <label class="field"><span id="contact-label">Contact Number <b>*</b></span><input id="contact" name="contact" autocomplete="tel" inputmode="tel" type="tel" placeholder="09XX XXX XXXX" maxlength="20" required></label>
           </div>
 
           <h2 class="form-section-title classification-title">Classification</h2>
@@ -79,8 +78,12 @@
             <legend>Notify me by <b>*</b></legend>
             <div class="channel-options">
               <label class="channel selected"><input type="radio" name="channel" value="SMS" checked><span class="status-dot"></span> SMS</label>
-              <label class="channel"><input type="radio" name="channel" value="Email"><span class="status-dot"></span> Email</label>
+              <label class="channel"><input type="radio" name="channel" value="Email"><span class="status-dot"></span> Gmail</label>
             </div>
+            <label class="field full-field" for="contact">
+              <span id="contact-label">Mobile Number <b>*</b></span>
+              <input id="contact" name="contact" autocomplete="tel" inputmode="tel" type="tel" placeholder="09XX XXX XXXX" maxlength="20" required>
+            </label>
           </fieldset>
           <p class="privacy-note"><span>◇</span> The public display shows only ticket numbers, never patient names.</p>
           <p class="form-error" id="form-error" role="alert"></p>
