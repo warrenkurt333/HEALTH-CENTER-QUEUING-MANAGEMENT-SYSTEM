@@ -132,7 +132,6 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
   }
 });
 document.getElementById("finish-checkin").addEventListener("click", () => showView("ticket"));
-document.getElementById("change-channel").addEventListener("click", () => notify("To change your notification preference, please visit reception."));
 
 let patientTicketSnapshot = null;
 let lastPatientAlertKey = "";
