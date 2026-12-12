@@ -1,5 +1,6 @@
 import pytest
 from datetime import date
+from urllib.parse import urlparse, parse_qs
 
 from app import create_app
 
@@ -193,15 +194,18 @@ def test_reason_for_visit_is_required_and_validated(client):
     assert invalid.status_code == 400
 
 
-def test_ticket_lookup_does_not_return_patient_contact(client):
+def test_ticket_lookup_requires_private_token_and_does_not_return_contact(client, supabase):
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
     ticket_number = created["ticket"]["ticket_number"]
-    response = client.get(f"/api/tickets/{ticket_number}")
+    token = parse_qs(urlparse(created["ticket"]["ticket_url"]).query)["ticket"][0]
+    assert client.get(f"/api/tickets?token={ticket_number}").status_code == 404
+    response = client.get(f"/api/tickets?token={token}")
     body = response.get_json()
     assert response.status_code == 200
     assert body["ticket"]["ticket_number"] == ticket_number
     assert "contact" not in body["ticket"]
     assert "first_name" not in body["ticket"]
+    assert "ticket_token_hash" not in body["ticket"]
 
 
 
@@ -319,3 +323,23 @@ def test_registration_requires_supabase_configuration():
     with app.test_client() as test_client:
         response = test_client.post("/api/check-ins", json=valid_patient())
     assert response.status_code == 503
+
+
+
+def test_registration_accepts_email_only(client):
+    response = client.post("/api/check-ins", json=valid_patient(channel="", contact="", email="alex@example.com"))
+    assert response.status_code == 201
+
+
+def test_registration_accepts_both_contact_methods(client):
+    response = client.post(
+        "/api/check-ins",
+        json=valid_patient(channel="", contact="", email="alex@example.com", mobileNumber="09171234567"),
+    )
+    assert response.status_code == 201
+    assert response.get_json()["ticket"]["notification_channel"] == "Both"
+
+
+def test_registration_rejects_missing_contact_methods(client):
+    response = client.post("/api/check-ins", json=valid_patient(channel="", contact=""))
+    assert response.status_code == 400
