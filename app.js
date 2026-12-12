@@ -6,7 +6,6 @@ let currentTicket = "";
 let selectedTicket = "";
 let queue = [];
 let completed = 0;
-let staffToken = "";
 let queueMetrics = { waiting_count: 0, service_count: 0, completed_count: 0 };
 
 function showView(name) {
@@ -15,6 +14,7 @@ function showView(name) {
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "display") refreshPublicQueue();
   if (name === "ticket") refreshPatientTicket();
+  if (name === "staff") refreshStaffQueue().catch(error => notify(error.message));
 }
 function notify(message) {
   toast.textContent = message;
@@ -132,7 +132,6 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
     document.getElementById("mobile-ahead").textContent = ticket.patients_ahead;
     document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. Reason: ${ticket.reason_for_visit}.`;
     document.getElementById("ticket-channel").textContent = `Notification preference: ${channel}`;
-    if (staffToken) refreshStaffQueue().catch(() => {});
     showView("issued");
   } catch (requestError) {
     error.textContent = requestError.message || "Unable to connect to the check-in service. Please try again or visit reception.";
@@ -232,7 +231,7 @@ async function refreshPublicQueue() {
 window.setInterval(() => {
   if (document.getElementById("view-display").classList.contains("active")) refreshPublicQueue();
   if (document.getElementById("view-ticket").classList.contains("active")) refreshPatientTicket();
-  if (staffToken && document.getElementById("view-staff").classList.contains("active")) refreshStaffQueue().catch(() => {});
+  if (document.getElementById("view-staff").classList.contains("active")) refreshStaffQueue().catch(() => {});
 }, 5000);
 
 function statusLabel(status) {
@@ -243,7 +242,7 @@ function statusClass(status) {
     status === "Missing" ? "missing" : status === "Complete" ? "complete" : "waiting";
 }
 function staffHeaders(extra = {}) {
-  return { "X-Staff-Token": staffToken, "Content-Type": "application/json", ...extra };
+  return { "Content-Type": "application/json", ...extra };
 }
 async function staffRequest(path, options = {}) {
   const response = await fetch(path, { ...options, headers: staffHeaders(options.headers || {}) });
@@ -257,7 +256,7 @@ function renderQueue() {
   if (!queue.length) {
     const empty = document.createElement("p");
     empty.className = "queue-empty";
-    empty.textContent = staffToken ? "No patients are currently waiting in the priority queue." : "Connect with your staff token to load today’s queue.";
+    empty.textContent = "No patients are currently waiting in the priority queue.";
     rows.appendChild(empty);
   }
   queue.forEach(ticket => {
@@ -303,22 +302,9 @@ async function refreshStaffQueue() {
   renderQueue();
   if (selectedTicket) selectTicket(selectedTicket);
 }
-document.getElementById("staff-connect").addEventListener("click", async () => {
-  const token = document.getElementById("staff-token").value.trim();
-  if (!token) { notify("Enter the staff access token configured by the system administrator."); return; }
-  staffToken = token;
-  try {
-    await refreshStaffQueue();
-    notify("Staff queue connected.");
-  } catch (error) {
-    staffToken = "";
-    notify(error.message);
-  }
-});
 document.getElementById("staff-search").addEventListener("click", async () => {
   const id = document.getElementById("staff-search-id").value.trim().toUpperCase();
   const output = document.getElementById("staff-search-result");
-  if (!staffToken) { output.textContent = "Connect to the staff console first."; return; }
   if (!id) { output.textContent = "Enter a Queue ID."; return; }
   try {
     const result = await staffRequest(`/api/staff/tickets/${encodeURIComponent(id)}`);
@@ -348,7 +334,6 @@ document.getElementById("staff-save-status").addEventListener("click", async () 
   } catch (error) { notify(error.message); }
 });
 document.getElementById("staff-undo").addEventListener("click", async () => {
-  if (!staffToken) { notify("Connect to the staff console first."); return; }
   try {
     const result = await staffRequest("/api/staff/undo", { method: "POST" });
     await refreshStaffQueue();
