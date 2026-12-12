@@ -114,7 +114,7 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
 
     const ticket = result.ticket;
     currentTicket = ticket.ticket_number;
-    window.patientTicketToken = new URL(ticket.ticket_url, window.location.origin).searchParams.get("ticket");
+    window.patientTicketToken = new URL(ticket.ticket_url, window.location.origin).hash.slice(1).replace(/^ticket=/, "");
     document.getElementById("issued-number").textContent = currentTicket;
     document.getElementById("mobile-ticket-number").textContent = currentTicket;
     document.getElementById("issued-ahead").textContent = `Walk-in care · ${ticket.patients_ahead} patients ahead`;
@@ -179,7 +179,7 @@ document.getElementById("enable-browser-alerts").addEventListener("click", async
 async function refreshPatientTicket() {
   if (!window.patientTicketToken) return;
   try {
-    const response = await fetch(`/api/tickets?token=${encodeURIComponent(window.patientTicketToken)}`, { cache: "no-store" });
+    const response = await fetch("/api/tickets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: window.patientTicketToken }), cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Ticket update unavailable.");
     updatePatientTicketView(result.ticket);
@@ -342,8 +342,8 @@ if (pageParams.get("mode") === "qr") {
   showView("form");
 } else if (pageParams.get("mode") === "display") {
   showView("display");
-} else if (pageParams.get("ticket")) {
-  window.patientTicketToken = pageParams.get("ticket").trim();
+} else if (new URLSearchParams(window.location.hash.slice(1)).get("ticket")) {
+  window.patientTicketToken = new URLSearchParams(window.location.hash.slice(1)).get("ticket").trim();
   document.getElementById("mobile-ticket-number").textContent = "—";
   showView("ticket");
 }
