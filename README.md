@@ -58,7 +58,7 @@ gunicorn app:app --bind 0.0.0.0:$PORT
 ## API
 
 - `POST /api/check-ins` - validates a registration and creates a daily ticket in Supabase.
-- `GET /api/tickets/<ticket_number>` - returns today's ticket status and live patients-ahead count without patient name/contact.
+- `POST /api/tickets` - returns a patient's ticket status only when a valid private token is provided in the JSON request body.
 - `GET /api/public/queue` - returns sanitized now-serving and up-next Queue IDs for public displays.
 - `GET /api/health` - backend health check.
 - `GET /api/kiosk/qr` - QR code image.
@@ -74,7 +74,7 @@ Run `pytest`. Tests use a fake Supabase client and do not need live Supabase cre
 
 ## Privacy and deployment
 
-Use fictional test records during development. The service-role key bypasses Row Level Security, so keep it on the server and never expose it in frontend code. Before real clinic use, add staff authentication and authorization, HTTPS, rate limiting, backups, retention rules, audit logging, and a privacy/security review. SMS/email delivery is not implemented; the selected notification channel is stored only.
+Use fictional test records during development. The service-role key bypasses Row Level Security, so keep it on the server and never expose it in frontend code. Before real clinic use, add staff authentication and authorization, HTTPS, rate limiting, backups, retention rules, audit logging, and a privacy/security review. Email and SMS notifications are supported through server-side SMTP and Twilio settings. Configure the corresponding environment variables before expecting messages to be delivered. Patients must provide at least one valid email address or mobile number; either or both are accepted. Each ticket receives a random private link token, while only its SHA-256 hash is stored in Supabase. The token is never included in staff queue responses or public queue displays.
 
 
 ## Updated patient details form
@@ -110,3 +110,12 @@ After updating the code, run the complete `supabase/schema.sql` in Supabase Dash
 - A patient can open `/?ticket=C-001` (replace with their own Queue ID) to view their ticket and refreshed queue position. The ticket page polls every 5 seconds while open.
 - Patients can select **Enable browser alerts**. With browser permission granted, the page can show an alert when the patient is up soon (two or fewer patients ahead) or their number is called. Browser alerts require the ticket page to remain open and the browser/device to allow notifications.
 - SMS delivery is not yet configured. The registration form stores the SMS/Gmail preference and contact, but actual text/email delivery needs a selected provider, server-side credentials, and delivery tests. Never place provider credentials in frontend files or GitHub.
+
+
+## Private patient ticket links and notifications
+
+The check-in form requires at least one valid contact method. Patients may provide an email address, a mobile number, or both. The private My Ticket link is sent to each configured method supplied by the patient.
+
+Configure `PUBLIC_BASE_URL` to the public HTTPS origin of the deployed application. For email, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`. For SMS, configure the Twilio account SID, auth token, and SMS-enabled sender number. Keep all credentials in local environment settings or the deployment secret manager; never commit them.
+
+After updating the application, run the complete `supabase/schema.sql` script in Supabase SQL Editor. It adds the email/mobile columns and private ticket-token hash. Patient ticket links use a URL fragment so the raw token is not sent in normal page requests; the browser submits it in the request body to the patient-only ticket endpoint. Staff queue APIs do not return the private token or the My Ticket page data.
