@@ -6,6 +6,7 @@ import secrets
 from flask import Blueprint, current_app, jsonify, request
 
 from backend.services.supabase_service import get_supabase_client
+from backend.services.notification_service import send_ticket_notifications
 from backend.utils.time_utils import clinic_now
 from backend.utils.validation import calculate_priority, calculate_priority_score, validate_payload
 
@@ -61,6 +62,13 @@ def register_patient():
             "error": "We couldn't complete check-in. Please try again or visit reception."
         }), 503
 
+    ticket_url = f"{current_app.config['PUBLIC_BASE_URL']}/?ticket={ticket_token}"
+    delivery = send_ticket_notifications(
+        email=payload["email"], mobile_number=payload["mobile_number"],
+        ticket_number=ticket["ticket_number"], ticket_url=ticket_url,
+        config=current_app.config,
+    )
+
     return jsonify({
         "message": "Check-in successful.",
         "ticket": {
@@ -72,7 +80,7 @@ def register_patient():
             "priority": ticket.get("priority", payload["priority"]),
             "priority_score": ticket.get("priority_score", payload["priority_score"]),
             "reason_for_visit": payload["reason_for_visit"],
-            "ticket_url": f"{current_app.config['PUBLIC_BASE_URL']}/?ticket={ticket_token}",
-            "delivery": {"email": bool(payload["email"]), "sms": bool(payload["mobile_number"])},
+            "ticket_url": ticket_url,
+            "delivery": delivery,
         },
     }), 201
