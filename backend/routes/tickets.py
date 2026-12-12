@@ -10,9 +10,9 @@ from backend.utils.time_utils import clinic_now
 tickets_bp = Blueprint("tickets", __name__)
 
 
-@tickets_bp.get("/api/tickets")
+@tickets_bp.post("/api/tickets")
 def get_ticket():
-    token = request.args.get("token", "").strip()
+    token = str((request.get_json(silent=True) or {}).get("token", "")).strip()
     if len(token) < 40:
         return jsonify({"error": "A valid private ticket link is required."}), 404
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
