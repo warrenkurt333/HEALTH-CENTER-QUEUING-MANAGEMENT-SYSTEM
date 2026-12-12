@@ -107,7 +107,7 @@ After updating the code, run the complete `supabase/schema.sql` in Supabase Dash
 
 - The waiting-room display loads live data from `/api/public/queue` and refreshes every 5 seconds. Open `/?mode=display` on the clinic smart TV or a mobile browser.
 - The public endpoint returns only Queue IDs and statuses. It must never return patient names, contact details, birth dates, or classifications.
-- A patient can open `/?ticket=C-001` (replace with their own Queue ID) to view their ticket and refreshed queue position. The ticket page polls every 5 seconds while open.
+- Patients open the private link sent to their selected contact method(s) to view their ticket and refreshed queue position. Ticket lookup requires the private random token; a Queue ID alone is not sufficient. The ticket page polls every 5 seconds while open.
 - Patients can select **Enable browser alerts**. With browser permission granted, the page can show an alert when the patient is up soon (two or fewer patients ahead) or their number is called. Browser alerts require the ticket page to remain open and the browser/device to allow notifications.
 - SMS delivery is not yet configured. The registration form stores the SMS/Gmail preference and contact, but actual text/email delivery needs a selected provider, server-side credentials, and delivery tests. Never place provider credentials in frontend files or GitHub.
 
