@@ -17,8 +17,11 @@ create table if not exists public.check_ins (
         check (priority in ('Senior Citizen', 'PWD', 'Pregnant', 'Regular Patient')),
     priority_score integer not null default 1 check (priority_score >= 1),
     reason_for_visit text not null,
-    notification_channel text not null check (notification_channel in ('SMS', 'Email')),
+    notification_channel text not null check (notification_channel in ('SMS', 'Email', 'Both')),
     contact text not null,
+    email text,
+    mobile_number text,
+    ticket_token_hash text,
     status text not null default 'Waiting'
         check (status in ('Waiting', 'Called', 'In service', 'Complete', 'Missing')),
     checked_in_at timestamptz not null,
@@ -35,6 +38,20 @@ alter table public.check_ins
     add column if not exists priority text not null default 'Regular Patient',
     add column if not exists priority_score integer not null default 1,
     add column if not exists reason_for_visit text;
+alter table public.check_ins
+    add column if not exists email text,
+    add column if not exists mobile_number text,
+    add column if not exists ticket_token_hash text;
+
+alter table public.check_ins
+    drop constraint if exists check_ins_notification_channel_check;
+alter table public.check_ins
+    add constraint check_ins_notification_channel_check
+    check (notification_channel in ('SMS', 'Email', 'Both'));
+
+create unique index if not exists check_ins_ticket_token_hash_unique
+    on public.check_ins (ticket_token_hash)
+    where ticket_token_hash is not null;
 
 alter table public.check_ins
     drop constraint if exists check_ins_status_check;
