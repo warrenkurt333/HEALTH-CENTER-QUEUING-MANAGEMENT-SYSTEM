@@ -69,7 +69,7 @@ def register_patient():
         config=current_app.config,
     )
 
-    return jsonify({
+    response = jsonify({
         "message": "Check-in successful.",
         "ticket": {
             "ticket_number": ticket["ticket_number"],
@@ -83,4 +83,6 @@ def register_patient():
             "ticket_url": ticket_url,
             "delivery": delivery,
         },
-    }), 201
+    })
+    response.headers["Cache-Control"] = "no-store"
+    return response, 201
