@@ -21,7 +21,6 @@ Responsive patient kiosk and queue-management frontend with a modular Python Fla
 2. In the Supabase Dashboard, open SQL Editor.
 3. Run the complete SQL script in `supabase/schema.sql`.
 4. Configure `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as environment variables.
-5. Set `STAFF_API_TOKEN` to a long random value for staff console access.
 6. Keep the Supabase secret key and staff token only in local `.env` or Render environment settings. Never put either in `app.js`, HTML, or GitHub.
 
 The SQL creates the `check_ins` table, enables Row Level Security without public policies, and creates the `register_patient` database function. The function allocates daily ticket numbers under a transaction lock.
@@ -55,7 +54,6 @@ Keep the Render start command:
 gunicorn app:app --bind 0.0.0.0:$PORT
 ```
 
-Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `STAFF_API_TOKEN`, `CLINIC_TIMEZONE=Asia/Manila`, and `PUBLIC_BASE_URL` in Render Environment settings.
 
 ## API
 
@@ -69,7 +67,6 @@ Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `STAFF_API_TOKEN`, `CLINIC_TIMEZONE=A
 - `PATCH /api/staff/tickets/<ticket_number>/status` - staff-only status update.
 - `POST /api/staff/undo` - restore the previous status from the linked-list undo stack.
 
-Staff endpoints require the `X-Staff-Token` request header. Enter the configured `STAFF_API_TOKEN` in the staff console to connect.
 
 ## Tests
 
