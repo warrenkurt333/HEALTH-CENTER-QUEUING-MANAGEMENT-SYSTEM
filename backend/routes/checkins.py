@@ -1,5 +1,7 @@
 """Patient registration endpoints."""
 from datetime import date
+import hashlib
+import secrets
 
 from flask import Blueprint, current_app, jsonify, request
 
@@ -23,8 +25,11 @@ def register_patient():
     payload["priority_score"] = calculate_priority_score(
         birth_date, payload["is_pwd"], payload["is_pregnant"], today=now.date()
     )
+    ticket_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(ticket_token.encode("utf-8")).hexdigest()
     try:
-        result = get_supabase_client().rpc("register_patient", {
+        client = get_supabase_client()
+        result = client.rpc("register_patient", {
             "p_first_name": payload["first_name"],
             "p_middle_name": payload["middle_name"],
             "p_last_name": payload["last_name"],
@@ -45,6 +50,11 @@ def register_patient():
             ticket = ticket[0] if ticket else None
         if not isinstance(ticket, dict) or not ticket.get("ticket_number"):
             raise RuntimeError("Supabase returned no ticket.")
+        client.table("check_ins").update({
+            "email": payload["email"],
+            "mobile_number": payload["mobile_number"],
+            "ticket_token_hash": token_hash,
+        }).eq("ticket_number", ticket["ticket_number"]).eq("queue_date", now.date().isoformat()).execute()
     except Exception:
         current_app.logger.exception("Supabase patient registration failed")
         return jsonify({
@@ -62,5 +72,7 @@ def register_patient():
             "priority": ticket.get("priority", payload["priority"]),
             "priority_score": ticket.get("priority_score", payload["priority_score"]),
             "reason_for_visit": payload["reason_for_visit"],
+            "ticket_url": f"{current_app.config['PUBLIC_BASE_URL']}/?ticket={ticket_token}",
+            "delivery": {"email": bool(payload["email"]), "sms": bool(payload["mobile_number"])},
         },
     }), 201
