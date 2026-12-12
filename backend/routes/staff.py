@@ -1,6 +1,4 @@
 """Staff queue management endpoints backed by Supabase and in-memory data structures."""
-import hmac
-
 from flask import Blueprint, current_app, jsonify, request
 
 from backend.services.queue_structures import UndoStack, build_queue_structures
@@ -13,18 +11,6 @@ undo_stack = UndoStack()
 ACTIVE_STATUSES = {"Waiting", "Called", "In service"}
 ALLOWED_STATUSES = ACTIVE_STATUSES | {"Complete", "Missing"}
 STATUS_ALIASES = {"In Queue": "Waiting", "Completed": "Complete"}
-
-
-def _authorized():
-    configured = current_app.config.get("STAFF_API_TOKEN", "")
-    supplied = request.headers.get("X-Staff-Token", "")
-    return bool(configured) and bool(supplied) and hmac.compare_digest(configured, supplied)
-
-
-def _staff_guard():
-    if not _authorized():
-        return jsonify({"error": "Staff authorization is required."}), 401
-    return None
 
 
 def _today_records():
@@ -41,9 +27,6 @@ def _today_records():
 
 @staff_bp.get("/api/staff/queue")
 def get_staff_queue():
-    denied = _staff_guard()
-    if denied:
-        return denied
     try:
         _queue_date, records = _today_records()
         priority_queue, _tree = build_queue_structures(records)
@@ -69,9 +52,6 @@ def get_staff_queue():
 
 @staff_bp.get("/api/staff/tickets/<ticket_number>")
 def search_staff_ticket(ticket_number):
-    denied = _staff_guard()
-    if denied:
-        return denied
     try:
         _queue_date, records = _today_records()
         _queue, tree = build_queue_structures(records)
@@ -86,9 +66,6 @@ def search_staff_ticket(ticket_number):
 
 @staff_bp.patch("/api/staff/tickets/<ticket_number>/status")
 def update_staff_ticket_status(ticket_number):
-    denied = _staff_guard()
-    if denied:
-        return denied
     body = request.get_json(silent=True) or {}
     requested_status = str(body.get("status", "")).strip()
     new_status = STATUS_ALIASES.get(requested_status, requested_status)
@@ -126,9 +103,6 @@ def update_staff_ticket_status(ticket_number):
 
 @staff_bp.post("/api/staff/undo")
 def undo_staff_action():
-    denied = _staff_guard()
-    if denied:
-        return denied
     action = undo_stack.pop()
     if action is None:
         return jsonify({"error": "There are no recent changes to undo."}), 409
