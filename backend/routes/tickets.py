@@ -1,5 +1,7 @@
 """Patient ticket lookup endpoints."""
-from flask import Blueprint, current_app, jsonify
+import hashlib
+
+from flask import Blueprint, current_app, jsonify, request
 
 from backend.services.supabase_service import get_supabase_client
 from backend.services.queue_structures import build_queue_structures
@@ -8,8 +10,12 @@ from backend.utils.time_utils import clinic_now
 tickets_bp = Blueprint("tickets", __name__)
 
 
-@tickets_bp.get("/api/tickets/<ticket_number>")
-def get_ticket(ticket_number):
+@tickets_bp.get("/api/tickets")
+def get_ticket():
+    token = request.args.get("token", "").strip()
+    if len(token) < 40:
+        return jsonify({"error": "A valid private ticket link is required."}), 404
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
 
     try:
@@ -17,7 +23,7 @@ def get_ticket(ticket_number):
         result = (
             client.table("check_ins")
             .select("id,ticket_number,status,checked_in_at,priority_score,priority")
-            .eq("ticket_number", ticket_number.upper())
+            .eq("ticket_token_hash", token_hash)
             .eq("queue_date", queue_date)
             .limit(1)
             .execute()
