@@ -197,9 +197,9 @@ def test_reason_for_visit_is_required_and_validated(client):
 def test_ticket_lookup_requires_private_token_and_does_not_return_contact(client, supabase):
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
     ticket_number = created["ticket"]["ticket_number"]
-    token = parse_qs(urlparse(created["ticket"]["ticket_url"]).query)["ticket"][0]
-    assert client.get(f"/api/tickets?token={ticket_number}").status_code == 404
-    response = client.get(f"/api/tickets?token={token}")
+    token = parse_qs(urlparse(created["ticket"]["ticket_url"]).fragment)["ticket"][0]
+    assert client.get(f"/api/tickets/{ticket_number}").status_code == 404
+    response = client.post("/api/tickets", json={"token": token})
     body = response.get_json()
     assert response.status_code == 200
     assert body["ticket"]["ticket_number"] == ticket_number
@@ -243,11 +243,13 @@ def test_public_queue_returns_live_queue_without_patient_personal_data(client, s
 
 
 def test_patient_ticket_ahead_count_respects_priority_then_fifo(client, supabase):
+    import hashlib
     from backend.utils.time_utils import clinic_now
 
     queue_date = clinic_now("Asia/Manila").date().isoformat()
     supabase.rows = [
         {"id": 1, "ticket_number": "C-001", "queue_date": queue_date,
+         "ticket_token_hash": hashlib.sha256(b"test-private-ticket-token-123456789012345").hexdigest(),
          "priority_score": 2, "status": "Waiting", "checked_in_at": "2026-12-12T08:00:00+08:00"},
         {"id": 2, "ticket_number": "C-002", "queue_date": queue_date,
          "priority_score": 6, "status": "Waiting", "checked_in_at": "2026-12-12T08:01:00+08:00"},
@@ -255,7 +257,7 @@ def test_patient_ticket_ahead_count_respects_priority_then_fifo(client, supabase
          "priority_score": 4, "status": "Waiting", "checked_in_at": "2026-12-12T08:02:00+08:00"},
     ]
 
-    response = client.get("/api/tickets/C-001")
+    response = client.post("/api/tickets", json={"token": "test-private-ticket-token-123456789012345"})
     assert response.status_code == 200
     assert response.get_json()["ticket"]["patients_ahead"] == 2
 
