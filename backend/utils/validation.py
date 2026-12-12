@@ -49,11 +49,21 @@ def validate_payload(data, today=None):
     sex = str(data.get("sex", "")).strip()
     birth_value = str(data.get("dateOfBirth", "")).strip()
     reason = str(data.get("reasonForVisit", "")).strip()
-    channel = str(data.get("channel", "")).strip()
-    contact = str(data.get("contact", "")).strip()
+    email = str(data.get("email", "")).strip()
+    mobile_number = str(data.get("mobileNumber", "")).strip()
+    # Backward-compatible support for the previous single-channel form.
+    legacy_contact = str(data.get("contact", "")).strip()
+    legacy_channel = str(data.get("channel", "")).strip()
+    if legacy_contact and not email and not mobile_number:
+        if legacy_channel == "Email":
+            email = legacy_contact
+        elif legacy_channel == "SMS":
+            mobile_number = legacy_contact
 
-    if not first_name or not last_name or not sex or not birth_value or not contact or not channel or not reason:
+    if not first_name or not last_name or not sex or not birth_value or not reason:
         return None, "Please complete all required fields."
+    if not email and not mobile_number:
+        return None, "Provide at least an email address or a mobile number."
     if any(len(name) > 60 for name in (first_name, middle_name, last_name)):
         return None, "Names must be 60 characters or fewer."
     name_pattern = r"[\w .'-]+"
@@ -76,18 +86,16 @@ def validate_payload(data, today=None):
     if reason not in VALID_REASONS:
         return None, "Please select a valid reason for visit."
 
-    if channel == "Email":
-        if len(contact) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", contact):
-            return None, "Please enter a valid email address."
-    elif channel == "SMS":
-        digits = re.sub(r"\D", "", contact)
+    if email and (len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)):
+        return None, "Please enter a valid email address."
+    if mobile_number:
+        digits = re.sub(r"\D", "", mobile_number)
         if not 10 <= len(digits) <= 13:
-            return None, "Please enter a valid contact number."
-    else:
-        return None, "Choose SMS or Email as your notification preference."
+            return None, "Please enter a valid mobile number."
 
     is_pwd = data.get("isPwd") is True
     is_pregnant = data.get("isPregnant") is True
+    channel = "Both" if email and mobile_number else ("Email" if email else "SMS")
     return {
         "first_name": first_name,
         "middle_name": middle_name or None,
@@ -100,5 +108,7 @@ def validate_payload(data, today=None):
         "priority_score": calculate_priority_score(date_of_birth, is_pwd, is_pregnant, today=today),
         "reason_for_visit": reason,
         "channel": channel,
-        "contact": contact,
+        "contact": email or mobile_number,
+        "email": email or None,
+        "mobile_number": mobile_number or None,
     }, None
