@@ -14,5 +14,4 @@ def load_app_config():
         "SUPABASE_URL": os.getenv("SUPABASE_URL", ""),
         "SUPABASE_SECRET_KEY": os.getenv("SUPABASE_SECRET_KEY", ""),
         "CLINIC_TIMEZONE": os.getenv("CLINIC_TIMEZONE", "Asia/Manila"),
-        "STAFF_API_TOKEN": os.getenv("STAFF_API_TOKEN", ""),
     }
