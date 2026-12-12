@@ -114,13 +114,15 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
 
     const ticket = result.ticket;
     currentTicket = ticket.ticket_number;
-    window.patientTicketToken = new URL(ticket.ticket_url).searchParams.get("ticket");
+    window.patientTicketToken = new URL(ticket.ticket_url, window.location.origin).searchParams.get("ticket");
     document.getElementById("issued-number").textContent = currentTicket;
     document.getElementById("mobile-ticket-number").textContent = currentTicket;
     document.getElementById("issued-ahead").textContent = `Walk-in care · ${ticket.patients_ahead} patients ahead`;
     document.getElementById("mobile-ahead").textContent = ticket.patients_ahead;
-    document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. Your private My Ticket link will be sent to your selected contact method(s).`;
-    document.getElementById("ticket-channel").textContent = email && mobileNumber ? "Private link sent by email and SMS" : email ? "Private link sent by email" : "Private link sent by SMS";
+    const delivery = ticket.delivery || {};
+    const deliverySummary = [delivery.email === "sent" ? "email sent" : delivery.email === "failed" ? "email failed" : delivery.email === "not_configured" ? "email not configured" : "", delivery.sms === "sent" ? "SMS sent" : delivery.sms === "failed" ? "SMS failed" : delivery.sms === "not_configured" ? "SMS not configured" : ""].filter(Boolean).join(" · ");
+    document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. ${deliverySummary || "Use the private ticket link from this kiosk session."}`;
+    document.getElementById("ticket-channel").textContent = [delivery.email === "sent" ? "Email sent" : "", delivery.sms === "sent" ? "SMS sent" : ""].filter(Boolean).join(" · ") || "Notification delivery pending configuration";
     showView("issued");
   } catch (requestError) {
     error.textContent = requestError.message || "Unable to connect to the check-in service. Please try again or visit reception.";
