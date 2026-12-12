@@ -62,7 +62,7 @@ def register_patient():
             "error": "We couldn't complete check-in. Please try again or visit reception."
         }), 503
 
-    ticket_url = f"{current_app.config['PUBLIC_BASE_URL']}/?ticket={ticket_token}"
+    ticket_url = f"{current_app.config['PUBLIC_BASE_URL']}/#ticket={ticket_token}"
     delivery = send_ticket_notifications(
         email=payload["email"], mobile_number=payload["mobile_number"],
         ticket_number=ticket["ticket_number"], ticket_url=ticket_url,
