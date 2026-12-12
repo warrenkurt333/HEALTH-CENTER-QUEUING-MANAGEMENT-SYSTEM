@@ -75,15 +75,10 @@
           </label>
 
           <fieldset class="channel-field">
-            <legend>Notify me by <b>*</b></legend>
-            <div class="channel-options">
-              <label class="channel selected"><input type="radio" name="channel" value="SMS" checked><span class="status-dot"></span> SMS</label>
-              <label class="channel"><input type="radio" name="channel" value="Email"><span class="status-dot"></span> Gmail</label>
-            </div>
-            <label class="field full-field" for="contact">
-              <span id="contact-label">Mobile Number <b>*</b></span>
-              <input id="contact" name="contact" autocomplete="tel" inputmode="tel" type="tel" placeholder="09XX XXX XXXX" maxlength="20" required>
-            </label>
+            <legend>Contact Information <b>*</b></legend>
+            <p class="field-help">Provide at least one contact method. You may provide both.</p>
+            <label class="field full-field" for="email"><span>Email Address</span><input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" maxlength="254"></label>
+            <label class="field full-field" for="mobile-number"><span>Mobile Number</span><input id="mobile-number" name="mobileNumber" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX" maxlength="20"></label>
           </fieldset>
           <p class="privacy-note"><span>◇</span> The public display shows only ticket numbers, never patient names.</p>
           <p class="form-error" id="form-error" role="alert"></p>
