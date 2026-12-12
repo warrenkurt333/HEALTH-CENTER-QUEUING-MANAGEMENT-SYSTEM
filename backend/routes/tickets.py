@@ -53,7 +53,7 @@ def get_ticket():
         current_app.logger.exception("Supabase ticket lookup failed")
         return jsonify({"error": "Ticket status is temporarily unavailable."}), 503
 
-    return jsonify({
+    response = jsonify({
         "ticket": {
             "ticket_number": ticket["ticket_number"],
             "status": ticket["status"],
@@ -63,6 +63,8 @@ def get_ticket():
             "priority_score": ticket.get("priority_score", 1),
         }
     })
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 
