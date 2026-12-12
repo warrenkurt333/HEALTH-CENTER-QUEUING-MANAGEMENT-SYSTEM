@@ -91,7 +91,6 @@ def client(supabase):
         "TESTING": True,
         "SUPABASE_CLIENT": supabase,
         "PUBLIC_BASE_URL": "http://clinic.example.test",
-        "STAFF_API_TOKEN": "test-staff-token",
     })
     with app.test_client() as test_client:
         yield test_client
@@ -264,9 +263,9 @@ def test_qr_endpoint_returns_png(client):
 
 
 
-def test_staff_queue_requires_staff_token(client):
+def test_staff_queue_is_available_without_access_token(client):
     response = client.get("/api/staff/queue")
-    assert response.status_code == 401
+    assert response.status_code == 200
 
 
 
@@ -284,7 +283,7 @@ def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
         {"id": 14, "ticket_number": "C-014", "queue_date": queue_date, "priority": "Senior Citizen",
          "priority_score": 6, "status": "Waiting", "checked_in_at": "2026-12-12T08:03:00+08:00"},
     ]
-    response = client.get("/api/staff/queue", headers={"X-Staff-Token": "test-staff-token"})
+    response = client.get("/api/staff/queue")
 
     assert response.status_code == 200
     assert [row["ticket_number"] for row in response.get_json()["queue"]] == [
@@ -295,21 +294,18 @@ def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
 def test_staff_bst_search_status_update_and_undo(client, supabase):
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
     ticket_number = created["ticket"]["ticket_number"]
-    headers = {"X-Staff-Token": "test-staff-token"}
-
-    found = client.get(f"/api/staff/tickets/{ticket_number}", headers=headers)
+    found = client.get(f"/api/staff/tickets/{ticket_number}")
     assert found.status_code == 200
     assert found.get_json()["ticket"]["ticket_number"] == ticket_number
 
     changed = client.patch(
         f"/api/staff/tickets/{ticket_number}/status",
         json={"status": "Missing"},
-        headers=headers,
     )
     assert changed.status_code == 200
     assert supabase.rows[0]["status"] == "Missing"
 
-    restored = client.post("/api/staff/undo", headers=headers)
+    restored = client.post("/api/staff/undo")
     assert restored.status_code == 200
     assert supabase.rows[0]["status"] == "Waiting"
 
