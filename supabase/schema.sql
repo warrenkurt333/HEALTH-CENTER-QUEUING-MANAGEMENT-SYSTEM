@@ -5,6 +5,8 @@ create table if not exists public.check_ins (
     id bigint generated always as identity primary key,
     ticket_number text not null,
     queue_date date not null,
+    queue_cycle integer not null default 1,
+    archived_at timestamptz,
     first_name text not null,
     middle_name text,
     last_name text not null,
@@ -25,10 +27,12 @@ create table if not exists public.check_ins (
     status text not null default 'Waiting'
         check (status in ('Waiting', 'Called', 'In service', 'Complete', 'Missing')),
     checked_in_at timestamptz not null,
-    constraint check_ins_daily_ticket_unique unique (queue_date, ticket_number)
+    constraint check_ins_daily_ticket_unique unique (queue_date, queue_cycle, ticket_number)
 );
 
 alter table public.check_ins
+    add column if not exists queue_cycle integer not null default 1,
+    add column if not exists archived_at timestamptz,
     add column if not exists middle_name text,
     add column if not exists sex text,
     add column if not exists date_of_birth date,
@@ -48,6 +52,22 @@ alter table public.check_ins
 alter table public.check_ins
     add constraint check_ins_notification_channel_check
     check (notification_channel in ('SMS', 'Email', 'Both'));
+
+alter table public.check_ins drop constraint if exists check_ins_daily_ticket_unique;
+create unique index if not exists check_ins_cycle_ticket_unique
+    on public.check_ins (queue_date, queue_cycle, ticket_number);
+
+create table if not exists public.queue_control (
+    id boolean primary key default true check (id = true),
+    is_open boolean not null default true,
+    cycle_number integer not null default 1 check (cycle_number >= 1),
+    updated_at timestamptz not null default now()
+);
+insert into public.queue_control (id, is_open, cycle_number)
+values (true, true, 1)
+on conflict (id) do nothing;
+alter table public.queue_control enable row level security;
+grant select, update on public.queue_control to service_role;
 
 create unique index if not exists check_ins_ticket_token_hash_unique
     on public.check_ins (ticket_token_hash)
@@ -111,6 +131,8 @@ declare
     v_is_senior boolean;
     v_priority text;
     v_priority_score integer;
+    v_queue_open boolean;
+    v_cycle_number integer;
 begin
     if p_sex not in ('Female', 'Male') then
         raise exception 'Invalid sex value';
@@ -141,9 +163,15 @@ begin
     end if;
 
     perform pg_advisory_xact_lock(hashtext(p_queue_date::text));
+    select is_open, cycle_number into v_queue_open, v_cycle_number
+      from public.queue_control where id = true for update;
+    if coalesce(v_queue_open, false) = false then
+        raise exception 'Queue is closed';
+    end if;
 
     select count(*)::integer into v_count
-      from public.check_ins where queue_date = p_queue_date;
+      from public.check_ins
+     where queue_date = p_queue_date and queue_cycle = v_cycle_number;
 
     v_ticket_number := 'C-' || lpad((v_count + 1)::text, 3, '0');
 
@@ -154,12 +182,12 @@ begin
        and priority_score >= v_priority_score;
 
     insert into public.check_ins (
-        ticket_number, queue_date, first_name, middle_name, last_name,
+        ticket_number, queue_date, queue_cycle, first_name, middle_name, last_name,
         sex, date_of_birth, is_senior, is_pwd, is_pregnant, priority,
         priority_score, reason_for_visit, notification_channel, contact,
         status, checked_in_at
     ) values (
-        v_ticket_number, p_queue_date, p_first_name, p_middle_name, p_last_name,
+        v_ticket_number, p_queue_date, v_cycle_number, p_first_name, p_middle_name, p_last_name,
         p_sex, p_date_of_birth, v_is_senior, coalesce(p_is_pwd, false),
         coalesce(p_is_pregnant, false), v_priority, v_priority_score,
         p_reason_for_visit, p_notification_channel, p_contact, 'Waiting', p_checked_in_at
