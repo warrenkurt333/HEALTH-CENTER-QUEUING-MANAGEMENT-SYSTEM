@@ -488,7 +488,7 @@ document.getElementById("patient-details-modal").addEventListener("click", event
   if (event.target.id === "patient-details-modal") event.currentTarget.hidden = true;
 });
 document.getElementById("queue-close").addEventListener("click", async () => {
-  if (!queueOpen || !window.confirm("Close this queue? Current tickets will be archived and the active queue will be cleared.")) return;
+  if (!queueOpen || !window.confirm("Close this queue? All current patient records will be permanently deleted.")) return;
   try {
     const result = await staffRequest("/api/staff/queue/close", { method: "POST" });
     selectedTicket = "";
