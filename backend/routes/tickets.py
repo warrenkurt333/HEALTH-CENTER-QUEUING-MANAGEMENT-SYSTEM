@@ -22,7 +22,7 @@ def get_ticket():
         client = get_supabase_client()
         result = (
             client.table("check_ins")
-            .select("id,ticket_number,first_name,middle_name,last_name,status,checked_in_at,priority_score,priority")
+            .select("id,ticket_number,queue_cycle,archived_at,first_name,middle_name,last_name,status,checked_in_at,priority_score,priority")
             .eq("ticket_token_hash", token_hash)
             .eq("queue_date", queue_date)
             .limit(1)
@@ -36,6 +36,7 @@ def get_ticket():
             client.table("check_ins")
             .select("id,priority_score,status")
             .eq("queue_date", queue_date)
+            .eq("queue_cycle", int(ticket.get("queue_cycle", 1)))
             .execute()
         )
         patients_ahead = sum(
@@ -57,7 +58,7 @@ def get_ticket():
         "ticket": {
             "ticket_number": ticket["ticket_number"],
             "patient_name": " ".join(part for part in [ticket.get("first_name"), ticket.get("middle_name"), ticket.get("last_name")] if part),
-            "status": ticket["status"],
+            "status": "Queue closed" if ticket.get("archived_at") else ticket["status"],
             "patients_ahead": patients_ahead,
             "checked_in_at": ticket["checked_in_at"],
             "priority": ticket.get("priority"),
@@ -74,14 +75,22 @@ def get_public_queue():
     """Return only queue IDs and statuses for public mobile/TV displays."""
     queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
     try:
+        client = get_supabase_client()
+        state_result = client.table("queue_control").select("is_open,cycle_number").eq("id", True).limit(1).execute()
+        state = state_result.data[0] if state_result.data else {"is_open": True, "cycle_number": 1}
+        if not state.get("is_open", True):
+            return jsonify({"now_serving": [], "up_next": [], "waiting_count": 0,
+                            "queue_open": False,
+                            "updated_at": clinic_now(current_app.config["CLINIC_TIMEZONE"]).isoformat(timespec="seconds")})
         result = (
-            get_supabase_client()
+            client
             .table("check_ins")
-            .select("id,ticket_number,priority_score,status,checked_in_at")
+            .select("id,ticket_number,priority_score,status,checked_in_at,archived_at")
             .eq("queue_date", queue_date)
+            .eq("queue_cycle", int(state.get("cycle_number", 1)))
             .execute()
         )
-        records = result.data or []
+        records = [row for row in (result.data or []) if not row.get("archived_at")]
         waiting_queue, _tree = build_queue_structures(records)
         waiting = waiting_queue.to_list()
         serving = sorted(
@@ -98,6 +107,7 @@ def get_public_queue():
                 for row in waiting[:5]
             ],
             "waiting_count": len(waiting),
+            "queue_open": True,
             "updated_at": clinic_now(current_app.config["CLINIC_TIMEZONE"]).isoformat(timespec="seconds"),
         })
     except Exception:
