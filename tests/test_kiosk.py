@@ -66,7 +66,10 @@ class FakeSupabase:
             return type("Rpc", (), {"execute": lambda inner: FakeResponse({"queue_open": True, "cycle_number": self.queue_control["cycle_number"]})})()
         assert name == "register_patient"
         cycle = self.queue_control["cycle_number"]
-        number = sum(1 for row in self.rows if row.get("queue_cycle", 1) == cycle) + 1
+        current_count = sum(1 for row in self.rows if row.get("queue_cycle", 1) == cycle)
+        if current_count >= 200:
+            raise RuntimeError("QUEUE_CAPACITY_REACHED")
+        number = current_count + 1
         row = {
             "id": len(self.rows) + 1,
             "ticket_number": f"C-{number:03d}",
@@ -153,6 +156,38 @@ def test_each_registration_gets_a_unique_ticket(client):
     assert first["ticket"]["ticket_number"] == "C-001"
     assert second["ticket"]["ticket_number"] == "C-002"
     assert second["ticket"]["patients_ahead"] == 1
+
+
+def test_queue_accepts_200th_patient(client, supabase):
+    from backend.utils.time_utils import clinic_now
+
+    queue_date = clinic_now("Asia/Manila").date().isoformat()
+    supabase.rows = [
+        {"id": index, "ticket_number": f"C-{index:03d}", "queue_date": queue_date,
+         "queue_cycle": 1, "status": "Waiting"}
+        for index in range(1, 200)
+    ]
+    response = client.post("/api/check-ins", json=valid_patient())
+    assert response.status_code == 201
+    assert response.get_json()["ticket"]["ticket_number"] == "C-200"
+    assert len(supabase.rows) == 200
+
+
+def test_queue_rejects_201st_patient_with_clear_message(client, supabase):
+    from backend.utils.time_utils import clinic_now
+
+    queue_date = clinic_now("Asia/Manila").date().isoformat()
+    supabase.rows = [
+        {"id": index, "ticket_number": f"C-{index:03d}", "queue_date": queue_date,
+         "queue_cycle": 1, "status": "Waiting"}
+        for index in range(1, 201)
+    ]
+    response = client.post("/api/check-ins", json=valid_patient())
+    assert response.status_code == 409
+    assert response.get_json()["error"] == (
+        "The queue has reached its limit of 200 patients. Please approach reception for assistance."
+    )
+    assert len(supabase.rows) == 200
 
 
 def test_missing_fields_are_rejected(client):
