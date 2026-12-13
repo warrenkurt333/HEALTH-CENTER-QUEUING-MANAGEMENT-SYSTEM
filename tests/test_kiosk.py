@@ -333,13 +333,21 @@ def test_registration_accepts_email_only(client):
     assert response.status_code == 201
 
 
-def test_registration_accepts_both_contact_methods(client):
+def test_registration_rejects_contact_method_not_selected(client):
     response = client.post(
         "/api/check-ins",
-        json=valid_patient(channel="", contact="", email="alex@example.com", mobileNumber="09171234567"),
+        json=valid_patient(channel="SMS", email="alex@example.com", mobileNumber="09171234567"),
+    )
+    assert response.status_code == 400
+
+
+def test_registration_requires_gmail_for_email_channel(client):
+    response = client.post(
+        "/api/check-ins",
+        json=valid_patient(channel="Email", email="alex@example.com", mobileNumber=""),
     )
     assert response.status_code == 201
-    assert response.get_json()["ticket"]["notification_channel"] == "Both"
+    assert response.get_json()["ticket"]["notification_channel"] == "Email"
 
 
 def test_registration_rejects_missing_contact_methods(client):
