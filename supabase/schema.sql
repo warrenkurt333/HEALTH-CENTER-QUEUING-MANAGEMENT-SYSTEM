@@ -90,6 +90,7 @@ begin
     -- returned to the application for its temporary in-memory undo stack.
     with deleted as (
         delete from public.check_ins
+        where id is not null
         returning *
     )
     select coalesce(jsonb_agg(to_jsonb(deleted)), '[]'::jsonb)
@@ -124,7 +125,8 @@ begin
     end if;
     -- Ensure a newly opened queue is empty, including any records restored
     -- through the temporary undo stack before reopening.
-    delete from public.check_ins;
+    delete from public.check_ins
+     where id is not null;
 
     v_cycle := coalesce(v_cycle, 0) + 1;
     update public.queue_control
