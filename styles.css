@@ -313,3 +313,5 @@ main,.prototype-bar{min-width:0}
 .staff-heading-actions{display:flex;align-items:center;gap:9px}
 .staff-logout{min-height:36px;padding:8px 12px;font-size:11px}
 @media(max-width:600px){.staff-login-content{padding:25px 14px}.staff-login-card{padding:25px 20px}.staff-heading-actions{width:100%;justify-content:space-between}}
+
+.ticket-detail{display:grid;gap:4px;margin:9px 0}.ticket-detail span{font-size:11px;color:var(--muted)}.ticket-detail strong{font-size:15px;color:var(--ink);overflow-wrap:anywhere}.ticket-download{width:100%;margin:2px 0 5px}
