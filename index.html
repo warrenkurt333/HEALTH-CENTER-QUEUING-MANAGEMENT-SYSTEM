@@ -23,7 +23,7 @@
   </div>
   <main>
     <section class="screen kiosk-screen active" id="view-kiosk" aria-labelledby="kiosk-title">
-      <header class="topbar"><a class="brand" href="#" aria-label="Health Center home" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="mode-label">SELF CHECK-IN</span></header>
+      <header class="topbar"><a class="brand" href="#" aria-label="Health Center home" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button><button class="switch header-nav-button" type="button" data-view="staff">Admin Dashboard</button></nav></header>
       <div class="main-content">
         <div class="eyebrow">01 / WALK-IN CHECK-IN</div>
         <h1 id="kiosk-title">Welcome to Barangay Health Center</h1>
@@ -38,7 +38,7 @@
     </section>
 
     <section class="screen kiosk-screen" id="view-form" aria-labelledby="form-title">
-      <header class="topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="mode-label">SELF CHECK-IN</span></header>
+      <header class="topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button><button class="switch header-nav-button" type="button" data-view="staff">Admin Dashboard</button></nav></header>
       <div class="main-content form-content">
         <div class="eyebrow">02 / YOUR DETAILS</div>
         <h1 id="form-title">Tell us a little about you</h1>
@@ -89,7 +89,7 @@
     </section>
 
     <section class="screen kiosk-screen" id="view-issued" aria-labelledby="issued-title">
-      <header class="topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="mode-label">SELF CHECK-IN</span></header>
+      <header class="topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button><button class="switch header-nav-button" type="button" data-view="staff">Admin Dashboard</button></nav></header>
       <div class="main-content issued-content">
         <div class="eyebrow">03 / TICKET ISSUED</div><h1 id="issued-title">You’re checked in</h1><p class="intro">Your place in the walk-in queue is saved.</p>
         <div class="digital-ticket"><span class="ticket-caption">YOUR TICKET</span><strong id="issued-number">C-028</strong><span id="issued-ahead">Walk-in care · 3 patients ahead</span></div>
@@ -100,7 +100,7 @@
     </section>
 
     <section class="screen mobile-screen" id="view-ticket" aria-labelledby="ticket-title">
-      <header class="topbar mobile-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="mode-label">PATIENT TICKET</span></header>
+      <header class="topbar mobile-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button><button class="switch header-nav-button" type="button" data-view="staff">Admin Dashboard</button></nav></header>
       <div class="mobile-content"><div class="eyebrow">LIVE QUEUE</div><h1 id="ticket-title">You’re in line</h1><p class="intro">Your place is saved. You don’t have to wait in the lobby.</p>
         <div class="mobile-ticket"><div class="ticket-head"><span class="ticket-caption">YOUR TICKET</span><span class="waiting-pill" id="mobile-status"><i></i> Waiting</span></div><strong id="mobile-ticket-number">C-024</strong><div class="ticket-divider"></div><div class="ahead-count"><strong id="mobile-ahead">2</strong><span>Patients ahead of you</span></div></div>
         <div class="notification-card"><span class="notification-icon">♧</span><div><b>NOTIFICATIONS ON</b><p id="mobile-notification">Your queue position updates automatically while this page is open.</p><small>Refreshes automatically every 5 seconds.</small><button class="text-button alert-enable" id="enable-browser-alerts" type="button">Enable browser alerts</button></div></div>
@@ -116,7 +116,7 @@
     </section>
 
     <section class="screen staff-screen" id="view-staff" aria-labelledby="staff-title">
-      <header class="topbar staff-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><span class="mode-label">STAFF CONSOLE</span></header>
+      <header class="topbar staff-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button><button class="switch header-nav-button" type="button" data-view="staff">Admin Dashboard</button></nav></header>
       <div class="staff-content"><div class="staff-heading"><div><h1 id="staff-title">Walk-in queue</h1><p>Priority score first, FIFO when scores are equal.</p></div><span class="live-status"><i></i> Staff console</span></div>
         <p class="staff-hint">Development preview: staff tools are temporarily available without a sign-in step.</p>
         <div class="staff-search"><label for="staff-search-id">Search Queue ID</label><div class="staff-auth-row"><input id="staff-search-id" placeholder="Example: C-001"><button class="button button-quiet" id="staff-search" type="button">Search</button></div><p id="staff-search-result" role="status"></p></div>
