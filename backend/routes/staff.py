@@ -18,7 +18,7 @@ def _today_records():
     result = (
         get_supabase_client()
         .table("check_ins")
-        .select("id,ticket_number,priority,priority_score,status,checked_in_at,reason_for_visit")
+        .select("id,ticket_number,priority,priority_score,status,checked_in_at,reason_for_visit,notification_channel,email,mobile_number")
         .eq("queue_date", queue_date)
         .execute()
     )
@@ -36,8 +36,7 @@ def get_staff_queue():
             (row for row in records if row["id"] not in waiting_ids),
             key=lambda row: int(row["id"]),
         )
-        ordered_records = waiting_records + other_records
-        return jsonify({
+        ordered_records = waiting_records + [\n            row for row in other_records\n            if row.get("status") in {"Called", "In service"}\n        ]\n        return jsonify({
             "queue": ordered_records,
             "total": len(records),
             "waiting_count": sum(1 for row in records if row.get("status") == "Waiting"),
@@ -78,8 +77,7 @@ def update_staff_ticket_status(ticket_number):
         ticket = tree.search(ticket_number.upper())
         if ticket is None:
             return jsonify({"error": "Queue ID was not found for today."}), 404
-        old_status = ticket["status"]
-        if old_status == new_status:
+        old_status = ticket["status"]\n        if old_status == new_status:
             return jsonify({"ticket": ticket, "message": "Status is unchanged."})
         (
             get_supabase_client()
@@ -95,7 +93,21 @@ def update_staff_ticket_status(ticket_number):
             "new_status": new_status,
         })
         ticket["status"] = new_status
-        return jsonify({"ticket": ticket, "message": "Queue status updated."})
+        notification = None
+        if new_status == "Called" and old_status != "Called":
+            from backend.services.notification_service import send_call_notification
+            notification = send_call_notification(
+                channel=ticket.get("notification_channel"),
+                email=ticket.get("email"),
+                mobile_number=ticket.get("mobile_number"),
+                ticket_number=ticket["ticket_number"],
+                config=current_app.config,
+            )
+        message = "Patient called." if new_status == "Called" else (
+            "Service completed. Ticket removed from the active queue."
+            if new_status == "Complete" else "Queue status updated."
+        )
+        return jsonify({"ticket": ticket, "message": message, "notification": notification})
     except Exception:
         current_app.logger.exception("Staff ticket status update failed")
         return jsonify({"error": "The status could not be updated."}), 503
