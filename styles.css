@@ -335,3 +335,8 @@ main,.prototype-bar{min-width:0}
 .patient-detail-item strong{display:block;color:var(--ink);font-size:13px;overflow-wrap:anywhere}
 #queue-live-status.queue-closed{color:#a13b32}
 @media(max-width:620px){.staff-heading-actions{justify-content:flex-start}.patient-details-modal{padding:17px}.patient-details-grid{grid-template-columns:1fr}.patient-details-modal-head{align-items:flex-start}}
+
+
+/* Ensure the authenticated staff dashboard is visibly rendered after navigation. */
+#view-staff-dashboard.active{display:flex!important;flex-direction:column;visibility:visible!important;opacity:1!important}
+#view-staff-dashboard.active>.staff-content{display:flex!important;visibility:visible!important;flex:1 1 auto}
