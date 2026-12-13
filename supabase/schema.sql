@@ -74,7 +74,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
     v_cycle integer;
     v_open boolean;
@@ -94,7 +94,7 @@ begin
      where id = true;
     return jsonb_build_object('queue_open', false, 'cycle_number', v_cycle);
 end;
-$;
+$$;
 
 create or replace function public.open_queue_cycle()
 returns jsonb
