@@ -1,9 +1,24 @@
 """Server-side email/SMS delivery for private patient ticket links."""
 import base64
+import logging
 import smtplib
 from email.message import EmailMessage
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+
+logger = logging.getLogger(__name__)
+
+
+def _log_delivery_failure(channel, error):
+    """Log diagnostic metadata only; never log message content or credentials."""
+    smtp_code = getattr(error, "smtp_code", None)
+    logger.warning(
+        "%s notification delivery failed (error_type=%s, smtp_code=%s)",
+        channel,
+        type(error).__name__,
+        smtp_code,
+    )
 
 
 def _to_e164_ph(number):
@@ -79,12 +94,14 @@ def send_ticket_notifications(email, mobile_number, ticket_number, ticket_url, c
     if email:
         try:
             result["email"] = "sent" if _send_email(email, ticket_number, ticket_url, config) else "not_configured"
-        except Exception:
+        except Exception as error:
+            _log_delivery_failure("Gmail ticket", error)
             result["email"] = "failed"
     if mobile_number:
         try:
             result["sms"] = "sent" if _send_sms(mobile_number, ticket_number, ticket_url, config) else "not_configured"
-        except Exception:
+        except Exception as error:
+            _log_delivery_failure("SMS ticket", error)
             result["sms"] = "failed"
     return result
 
@@ -113,7 +130,8 @@ def send_call_notification(channel, email, mobile_number, ticket_number, config)
             )
             with urlopen(req, timeout=15) as response:
                 return "sent" if 200 <= response.status < 300 else "failed"
-        except Exception:
+        except Exception as error:
+            _log_delivery_failure("SMS call", error)
             return "failed"
     if channel == "Email" and email:
         if not config.get("SMTP_FROM_EMAIL"):
@@ -128,6 +146,7 @@ def send_call_notification(channel, email, mobile_number, ticket_number, config)
                 "Please proceed to the designated area."
             )
             return "sent" if _send_smtp_message(message, config) else "not_configured"
-        except Exception:
+        except Exception as error:
+            _log_delivery_failure("Gmail call", error)
             return "failed"
     return "not_available"
