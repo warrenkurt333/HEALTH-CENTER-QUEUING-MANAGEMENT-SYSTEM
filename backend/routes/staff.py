@@ -170,6 +170,7 @@ def close_staff_queue():
         closed = client.rpc("close_queue_cycle", {"p_queue_date": queue_date, "p_closed_at": closed_at}).execute()
         result = closed.data if isinstance(closed.data, dict) else {}
         deleted_records = result.get("deleted_records") or []
+        globals()["undo_stack"] = UndoStack()
         if deleted_records:
             undo_stack.push({"action_type": "restore_queue", "records": deleted_records})
         return jsonify({
