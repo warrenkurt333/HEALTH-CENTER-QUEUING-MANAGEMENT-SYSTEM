@@ -78,21 +78,32 @@ as $$
 declare
     v_cycle integer;
     v_open boolean;
+    v_deleted jsonb;
 begin
     select cycle_number, is_open into v_cycle, v_open
       from public.queue_control where id = true for update;
     if not coalesce(v_open, false) then
         raise exception 'Queue is already closed';
     end if;
-    update public.check_ins
-       set archived_at = p_closed_at
-     where queue_date = p_queue_date
-       and queue_cycle = v_cycle
-       and archived_at is null;
+
+    -- Delete every patient row in one transaction. The deleted rows are
+    -- returned to the application for its temporary in-memory undo stack.
+    with deleted as (
+        delete from public.check_ins
+        returning *
+    )
+    select coalesce(jsonb_agg(to_jsonb(deleted)), '[]'::jsonb)
+      into v_deleted
+      from deleted;
+
     update public.queue_control
        set is_open = false, updated_at = now()
      where id = true;
-    return jsonb_build_object('queue_open', false, 'cycle_number', v_cycle);
+    return jsonb_build_object(
+        'queue_open', false,
+        'cycle_number', v_cycle,
+        'deleted_records', v_deleted
+    );
 end;
 $$;
 
@@ -111,6 +122,10 @@ begin
     if coalesce(v_open, false) then
         raise exception 'Queue is already open';
     end if;
+    -- Ensure a newly opened queue is empty, including any records restored
+    -- through the temporary undo stack before reopening.
+    delete from public.check_ins;
+
     v_cycle := coalesce(v_cycle, 0) + 1;
     update public.queue_control
        set is_open = true, cycle_number = v_cycle, updated_at = now()
