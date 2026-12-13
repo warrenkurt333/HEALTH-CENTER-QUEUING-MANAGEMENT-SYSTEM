@@ -68,19 +68,27 @@ def _staff_safe_ticket(ticket):
     return {key: value for key, value in ticket.items() if key not in {"email", "mobile_number", "notification_channel"}}
 
 
+def _queue_state(client=None):
+    client = client or get_supabase_client()
+    result = client.table("queue_control").select("is_open,cycle_number").eq("id", True).limit(1).execute()
+    state = result.data[0] if result.data else {"is_open": True, "cycle_number": 1}
+    return {"is_open": bool(state.get("is_open", True)), "cycle_number": int(state.get("cycle_number", 1))}
+
+
 def _today_records():
     queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
+    client = get_supabase_client()
+    state = _queue_state(client)
     result = (
-        get_supabase_client()
-        .table("check_ins")
-        .select("id,ticket_number,priority,priority_score,status,checked_in_at,reason_for_visit,notification_channel,email,mobile_number")
+        client.table("check_ins")
+        .select("id,ticket_number,queue_date,queue_cycle,first_name,middle_name,last_name,sex,date_of_birth,is_senior,is_pwd,is_pregnant,priority,priority_score,status,checked_in_at,reason_for_visit,notification_channel,contact,email,mobile_number,archived_at")
         .eq("queue_date", queue_date)
+        .eq("queue_cycle", state["cycle_number"])
         .execute()
     )
-    return queue_date, result.data or []
+    return queue_date, [row for row in (result.data or []) if not row.get("archived_at")]
 
 
-@staff_bp.get("/api/staff/queue")
 def _call_next_waiting(records):
     """Automatically call the highest-priority waiting patient when nobody is being served."""
     if any(row.get("status") in {"Called", "In service"} for row in records):
@@ -109,10 +117,13 @@ def _call_next_waiting(records):
     return {"ticket_number": next_ticket["ticket_number"], "notification": notification}
 
 
+@staff_bp.get("/api/staff/queue")
 def get_staff_queue():
     try:
+        state = _queue_state()
         _queue_date, records = _today_records()
-        _call_next_waiting(records)
+        if state["is_open"]:
+            _call_next_waiting(records)
         _queue_date, records = _today_records()
         priority_queue, _tree = build_queue_structures(records)
         waiting_records = priority_queue.to_list()
@@ -133,6 +144,8 @@ def get_staff_queue():
             "service_count": sum(1 for row in records if row.get("status") in {"Called", "In service"}),
             "completed_count": sum(1 for row in records if row.get("status") == "Complete"),
             "missing_count": sum(1 for row in records if row.get("status") == "Missing"),
+            "queue_open": state["is_open"],
+            "queue_cycle": state["cycle_number"],
         })
     except Exception:
         current_app.logger.exception("Staff queue retrieval failed")
