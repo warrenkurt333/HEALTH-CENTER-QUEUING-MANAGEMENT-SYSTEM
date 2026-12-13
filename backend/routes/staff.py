@@ -65,7 +65,8 @@ def staff_logout():
 
 
 def _staff_safe_ticket(ticket):
-    return {key: value for key, value in ticket.items() if key not in {"email", "mobile_number", "notification_channel"}}
+    allowed = ("id", "ticket_number", "priority", "priority_score", "status", "checked_in_at")
+    return {key: ticket[key] for key in allowed if key in ticket}
 
 
 def _queue_state(client=None):
