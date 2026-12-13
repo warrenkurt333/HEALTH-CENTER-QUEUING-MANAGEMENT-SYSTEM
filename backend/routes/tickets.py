@@ -34,14 +34,15 @@ def get_ticket():
 
         active_result = (
             client.table("check_ins")
-            .select("id,priority_score,status")
+            .select("id,priority_score,status,archived_at")
             .eq("queue_date", queue_date)
             .eq("queue_cycle", int(ticket.get("queue_cycle", 1)))
             .execute()
         )
         patients_ahead = sum(
             1 for row in (active_result.data or [])
-            if row.get("status") in {"Waiting", "Called", "In service"}
+            if not row.get("archived_at")
+            and row.get("status") in {"Waiting", "Called", "In service"}
             and (
                 int(row.get("priority_score", 1)) > int(ticket.get("priority_score", 1))
                 or (
