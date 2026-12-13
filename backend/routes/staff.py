@@ -167,9 +167,17 @@ def close_staff_queue():
             return jsonify({"error": "The queue is already closed."}), 409
         queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
         closed_at = clinic_now(current_app.config["CLINIC_TIMEZONE"]).isoformat(timespec="seconds")
-        client.rpc("close_queue_cycle", {"p_queue_date": queue_date, "p_closed_at": closed_at}).execute()
-        globals()["undo_stack"] = UndoStack()
-        return jsonify({"queue_open": False, "message": "Queue closed. Patient records were archived and removed from the active queue."})
+        closed = client.rpc("close_queue_cycle", {"p_queue_date": queue_date, "p_closed_at": closed_at}).execute()
+        result = closed.data if isinstance(closed.data, dict) else {}
+        deleted_records = result.get("deleted_records") or []
+        if deleted_records:
+            undo_stack.push({"action_type": "restore_queue", "records": deleted_records})
+        return jsonify({
+            "queue_open": False,
+            "deleted_count": len(deleted_records),
+            "message": "Queue closed. Patient records were deleted from the database.",
+            "undo_available": bool(deleted_records),
+        })
     except Exception:
         current_app.logger.exception("Queue close failed")
         return jsonify({"error": "The queue could not be closed."}), 503
@@ -299,9 +307,24 @@ def undo_staff_action():
     if action is None:
         return jsonify({"error": "There are no recent changes to undo."}), 409
     try:
+        client = get_supabase_client()
+        if action.get("action_type") == "restore_queue":
+            if _queue_state(client)["is_open"]:
+                undo_stack.push(action)
+                return jsonify({"error": "Queue-deletion undo is available only before reopening the queue."}), 409
+            records = [
+                {key: value for key, value in row.items() if key != "id"}
+                for row in action.get("records", [])
+            ]
+            if records:
+                client.table("check_ins").insert(records).execute()
+            return jsonify({
+                "message": "The deleted queue records were restored temporarily.",
+                "restored_count": len(records),
+            })
+
         (
-            get_supabase_client()
-            .table("check_ins")
+            client.table("check_ins")
             .update({"status": action["old_status"]})
             .eq("id", action["id"])
             .execute()
