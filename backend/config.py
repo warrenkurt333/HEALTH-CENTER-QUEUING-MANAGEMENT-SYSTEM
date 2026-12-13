@@ -22,4 +22,3 @@ def load_app_config():
         "TWILIO_AUTH_TOKEN": os.getenv("TWILIO_AUTH_TOKEN", ""),
         "TWILIO_FROM_NUMBER": os.getenv("TWILIO_FROM_NUMBER", ""),
     }
-}
