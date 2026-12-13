@@ -352,3 +352,101 @@ def test_registration_rejects_non_gmail_address_for_gmail_channel(client):
 def test_registration_rejects_missing_contact_methods(client):
     response = client.post("/api/check-ins", json=valid_patient(channel="", contact=""))
     assert response.status_code == 400
+
+
+def test_gmail_smtp_sends_private_ticket_over_starttls(monkeypatch):
+    from backend.services import notification_service
+
+    events = []
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            events.append(("connect", host, port, timeout))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def ehlo(self):
+            events.append(("ehlo",))
+
+        def starttls(self):
+            events.append(("starttls",))
+
+        def login(self, username, password):
+            events.append(("login", username, password))
+
+        def send_message(self, message):
+            events.append(("send",))
+            sent_messages.append(message)
+
+    monkeypatch.setattr(notification_service.smtplib, "SMTP", FakeSMTP)
+    config = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": 587,
+        "SMTP_USERNAME": "clinic.test@gmail.com",
+        "SMTP_PASSWORD": "fake-app-password-for-test",
+        "SMTP_FROM_EMAIL": "clinic.test@gmail.com",
+        "SMTP_USE_TLS": True,
+    }
+    ticket_url = "https://clinic.example.test/#ticket=fake-private-token"
+
+    result = notification_service.send_ticket_notifications(
+        email="patient.test@gmail.com",
+        mobile_number=None,
+        ticket_number="C-001",
+        ticket_url=ticket_url,
+        config=config,
+    )
+
+    assert result == {"email": "sent", "sms": "not_provided"}
+    assert [event[0] for event in events] == [
+        "connect", "ehlo", "starttls", "ehlo", "login", "send"
+    ]
+    assert sent_messages[0]["To"] == "patient.test@gmail.com"
+    assert sent_messages[0]["Subject"] == "Your Health Center ticket C-001"
+    assert ticket_url in sent_messages[0].get_content()
+
+
+def test_gmail_smtp_refuses_to_login_without_tls(monkeypatch):
+    from backend.services import notification_service
+
+    login_attempted = False
+
+    class FakeSMTP:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def login(self, *_args):
+            nonlocal login_attempted
+            login_attempted = True
+
+    monkeypatch.setattr(notification_service.smtplib, "SMTP", FakeSMTP)
+    config = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": 587,
+        "SMTP_USERNAME": "clinic.test@gmail.com",
+        "SMTP_PASSWORD": "fake-app-password-for-test",
+        "SMTP_FROM_EMAIL": "clinic.test@gmail.com",
+        "SMTP_USE_TLS": False,
+    }
+
+    result = notification_service.send_ticket_notifications(
+        email="patient.test@gmail.com",
+        mobile_number=None,
+        ticket_number="C-002",
+        ticket_url="https://clinic.example.test/#ticket=fake-token",
+        config=config,
+    )
+
+    assert result == {"email": "failed", "sms": "not_provided"}
+    assert login_attempted is False
