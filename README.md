@@ -166,7 +166,7 @@ Keep these values private and do not commit them to GitHub. Staff sessions expir
 
 ## Queue opening, closing, and patient details
 
-The staff dashboard includes Open Queue and Close Queue controls. Closing the queue archives the current cycle by setting `archived_at`; it does not permanently erase patient or health information. Archived records are removed from the active staff/public queue. Opening a new cycle increments the cycle number, and the next ticket starts again at `C-001`. Ticket numbers are unique within each date and queue cycle.
+Each queue cycle accepts a maximum of **200 patients**. The limit is enforced inside the Supabase `register_patient` transaction, so concurrent check-ins cannot exceed the cap. The 201st registration receives HTTP 409 with a clear message asking the patient to approach reception. Completed and Missing patients still count toward the 200 registrations for that cycle; opening a new cycle resets the count and starts ticket numbering at C-001. The staff dashboard shows the registered count against the 200-patient limit.\n\nThe staff dashboard includes Open Queue and Close Queue controls. Closing the queue archives the current cycle by setting `archived_at`; it does not permanently erase patient or health information. Archived records are removed from the active staff/public queue. Opening a new cycle increments the cycle number, and the next ticket starts again at `C-001`. Ticket numbers are unique within each date and queue cycle.
 
 Staff can open the selected ticket's Patient details panel to review the submitted registration fields. This endpoint requires an authenticated staff session and is never used by the public waiting-room display.
 
