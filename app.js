@@ -178,6 +178,9 @@ function updatePatientTicketView(ticket) {
   patientTicketSnapshot = ticket;
   const status = ticket.status || "Waiting";
   const ahead = Number(ticket.patients_ahead || 0);
+  document.getElementById("mobile-patient-name").textContent = ticket.patient_name || "Name unavailable";
+  const checkedIn = ticket.checked_in_at ? new Date(ticket.checked_in_at) : null;
+  document.getElementById("mobile-checked-in-at").textContent = checkedIn && !Number.isNaN(checkedIn.getTime()) ? checkedIn.toLocaleString([], {dateStyle:"medium", timeStyle:"short"}) : "Time unavailable";
   document.getElementById("mobile-ahead").textContent = ahead;
   const statusPill = document.getElementById("mobile-status");
   statusPill.innerHTML = "";
@@ -204,6 +207,47 @@ function updatePatientTicketView(ticket) {
     status === "Called" || status === "In service" ? 2 : ahead <= 2 ? 1 : 0;
   steps.forEach((step, index) => step.classList.toggle("current", index === activeIndex));
 }
+
+document.getElementById("download-ticket-png").addEventListener("click", () => {
+  if (!patientTicketSnapshot) {
+    notify("Your ticket is not ready to download yet.");
+    return;
+  }
+  const ticket = patientTicketSnapshot;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1000;
+  canvas.height = 700;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#102c28";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#afcbc0";
+  ctx.font = "bold 28px Arial";
+  ctx.fillText("HEALTH CENTER · MY TICKET", 70, 85);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 92px Arial";
+  ctx.fillText(ticket.ticket_number || "—", 70, 230);
+  ctx.fillStyle = "#c9f78b";
+  ctx.font = "bold 30px Arial";
+  ctx.fillText("PATIENT NAME", 70, 330);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "36px Arial";
+  ctx.fillText(ticket.patient_name || "Name unavailable", 70, 380, 850);
+  ctx.fillStyle = "#c9f78b";
+  ctx.font = "bold 30px Arial";
+  ctx.fillText("QUEUE ENTRY TIME", 70, 465);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "32px Arial";
+  const time = ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString([], {dateStyle:"medium", timeStyle:"short"}) : "Time unavailable";
+  ctx.fillText(time, 70, 515);
+  ctx.fillStyle = "#afcbc0";
+  ctx.font = "26px Arial";
+  ctx.fillText("Status: " + (ticket.status || "Waiting"), 70, 615);
+  const link = document.createElement("a");
+  link.download = (ticket.ticket_number || "my-ticket") + ".png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+});
+
 document.getElementById("enable-browser-alerts").addEventListener("click", async () => {
   if (!("Notification" in window)) {
     notify("This browser does not support desktop notifications. Keep your ticket page open for live updates.");
