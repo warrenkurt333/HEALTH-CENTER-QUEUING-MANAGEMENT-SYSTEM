@@ -353,7 +353,7 @@ def test_staff_login_rejects_invalid_credentials_and_accepts_valid_credentials(c
 
 
 
-def test_staff_queue_includes_active_records_from_older_cycle_number(client, supabase):
+def test_staff_queue_excludes_records_from_older_cycle_number(client, supabase):
     client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     from backend.utils.time_utils import clinic_now
 
@@ -368,10 +368,10 @@ def test_staff_queue_includes_active_records_from_older_cycle_number(client, sup
     body = response.get_json()
 
     assert response.status_code == 200
-    assert [row["ticket_number"] for row in body["queue"]] == ["C-021"]
+    assert body["queue"] == []
 
 
-def test_staff_queue_includes_non_archived_records_from_previous_dates(client, supabase):
+def test_staff_queue_excludes_non_archived_records_from_previous_dates(client, supabase):
     client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     supabase.rows = [
         {"id": 31, "ticket_number": "C-031", "queue_date": "2026-12-12",
@@ -383,7 +383,7 @@ def test_staff_queue_includes_non_archived_records_from_previous_dates(client, s
     response = client.get("/api/staff/queue")
 
     assert response.status_code == 200
-    assert [row["ticket_number"] for row in response.get_json()["queue"]] == ["C-031"]
+    assert response.get_json()["queue"] == []
 
 
 def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
