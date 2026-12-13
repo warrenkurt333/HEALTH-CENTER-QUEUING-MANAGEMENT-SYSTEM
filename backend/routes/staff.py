@@ -86,7 +86,6 @@ def _today_records():
     result = (
         client.table("check_ins")
         .select("id,ticket_number,queue_date,queue_cycle,first_name,middle_name,last_name,sex,date_of_birth,is_senior,is_pwd,is_pregnant,priority,priority_score,status,checked_in_at,reason_for_visit,notification_channel,contact,email,mobile_number,archived_at")
-        .eq("queue_date", queue_date)
         .execute()
     )
     records = []
