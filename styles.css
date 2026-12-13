@@ -292,3 +292,5 @@ main,.prototype-bar{min-width:0}
 .workflow-list li strong{display:block;font-size:13px;color:var(--ink);margin:1px 0 5px}
 .workflow-list li p{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
 @media(max-width:640px){.workflow-list{grid-template-columns:1fr}.workflow-heading h2{font-size:22px}}
+
+.kiosk-qr-card{display:flex;align-items:center;gap:20px;width:100%;padding:18px;background:#fff;border:1px solid var(--line);border-radius:16px}.kiosk-qr-image{width:132px;height:132px;object-fit:contain;padding:8px;background:#fff;border:1px solid var(--line);border-radius:12px;flex-shrink:0}.kiosk-qr-copy{display:grid;gap:7px}.kiosk-qr-copy strong{font-size:16px;color:var(--ink)}.kiosk-qr-copy small{font-size:14px;line-height:1.55;color:var(--muted)}@media(max-width:560px){.kiosk-qr-card{gap:14px;padding:14px}.kiosk-qr-image{width:108px;height:108px}.kiosk-qr-copy strong{font-size:14px}.kiosk-qr-copy small{font-size:12px}}
