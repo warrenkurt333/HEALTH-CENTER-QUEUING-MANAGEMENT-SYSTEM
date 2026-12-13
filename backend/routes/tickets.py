@@ -22,7 +22,7 @@ def get_ticket():
         client = get_supabase_client()
         result = (
             client.table("check_ins")
-            .select("id,ticket_number,status,checked_in_at,priority_score,priority")
+            .select("id,ticket_number,first_name,middle_name,last_name,status,checked_in_at,priority_score,priority")
             .eq("ticket_token_hash", token_hash)
             .eq("queue_date", queue_date)
             .limit(1)
@@ -56,6 +56,7 @@ def get_ticket():
     response = jsonify({
         "ticket": {
             "ticket_number": ticket["ticket_number"],
+            "patient_name": " ".join(part for part in [ticket.get("first_name"), ticket.get("middle_name"), ticket.get("last_name")] if part),
             "status": ticket["status"],
             "patients_ahead": patients_ahead,
             "checked_in_at": ticket["checked_in_at"],
