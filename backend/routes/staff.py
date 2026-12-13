@@ -152,6 +152,64 @@ def get_staff_queue():
         return jsonify({"error": "The staff queue is temporarily unavailable."}), 503
 
 
+@staff_bp.post("/api/staff/queue/close")
+def close_staff_queue():
+    try:
+        client = get_supabase_client()
+        state = _queue_state(client)
+        if not state["is_open"]:
+            return jsonify({"error": "The queue is already closed."}), 409
+        queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
+        closed_at = clinic_now(current_app.config["CLINIC_TIMEZONE"]).isoformat(timespec="seconds")
+        client.rpc("close_queue_cycle", {"p_queue_date": queue_date, "p_closed_at": closed_at}).execute()
+        globals()["undo_stack"] = UndoStack()
+        return jsonify({"queue_open": False, "message": "Queue closed. Patient records were archived and removed from the active queue."})
+    except Exception:
+        current_app.logger.exception("Queue close failed")
+        return jsonify({"error": "The queue could not be closed."}), 503
+
+
+@staff_bp.post("/api/staff/queue/open")
+def open_staff_queue():
+    try:
+        client = get_supabase_client()
+        state = _queue_state(client)
+        if state["is_open"]:
+            return jsonify({"error": "The queue is already open."}), 409
+        opened = client.rpc("open_queue_cycle", {}).execute()
+        result = opened.data
+        if isinstance(result, list):
+            result = result[0] if result else {}
+        cycle = int((result or {}).get("cycle_number", state["cycle_number"] + 1))
+        globals()["undo_stack"] = UndoStack()
+        return jsonify({"queue_open": True, "queue_cycle": cycle, "message": "Queue opened. New tickets will start at C-001."})
+    except Exception:
+        current_app.logger.exception("Queue open failed")
+        return jsonify({"error": "The queue could not be opened."}), 503
+
+
+@staff_bp.get("/api/staff/tickets/<ticket_number>/details")
+def get_staff_ticket_details(ticket_number):
+    try:
+        _queue_date, records = _today_records()
+        _queue, tree = build_queue_structures(records)
+        ticket = tree.search(ticket_number.upper())
+        if ticket is None:
+            return jsonify({"error": "Queue ID was not found for the current queue."}), 404
+        details = {key: ticket.get(key) for key in (
+            "ticket_number", "first_name", "middle_name", "last_name", "sex",
+            "date_of_birth", "is_senior", "is_pwd", "is_pregnant", "priority",
+            "priority_score", "reason_for_visit", "notification_channel",
+            "contact", "email", "mobile_number", "checked_in_at", "status"
+        )}
+        response = jsonify({"ticket": details})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except Exception:
+        current_app.logger.exception("Staff patient detail lookup failed")
+        return jsonify({"error": "Patient details are temporarily unavailable."}), 503
+
+
 @staff_bp.get("/api/staff/tickets/<ticket_number>")
 def search_staff_ticket(ticket_number):
     try:
