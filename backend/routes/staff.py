@@ -80,9 +80,8 @@ def _today_records():
     queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
     client = get_supabase_client()
     state = _queue_state(client)
-    # Load today's non-archived records without assuming every registration
-    # was written with the currently selected cycle number. Older versions of
-    # the registration RPC may have left active rows on a previous cycle.
+    # Load all non-archived records. Active tickets can otherwise disappear
+    # when their stored queue_date differs from the clinic's current date.
     result = (
         client.table("check_ins")
         .select("id,ticket_number,queue_date,queue_cycle,first_name,middle_name,last_name,sex,date_of_birth,is_senior,is_pwd,is_pregnant,priority,priority_score,status,checked_in_at,reason_for_visit,notification_channel,contact,email,mobile_number,archived_at")
