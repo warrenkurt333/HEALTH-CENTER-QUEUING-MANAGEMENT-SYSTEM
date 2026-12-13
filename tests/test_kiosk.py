@@ -371,7 +371,7 @@ def test_staff_queue_excludes_records_from_older_cycle_number(client, supabase):
     assert body["queue"] == []
 
 
-def test_staff_queue_excludes_non_archived_records_from_previous_dates(client, supabase):
+def test_staff_queue_includes_active_cycle_records_across_date_boundaries(client, supabase):
     client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     supabase.rows = [
         {"id": 31, "ticket_number": "C-031", "queue_date": "2026-12-12",
@@ -383,7 +383,7 @@ def test_staff_queue_excludes_non_archived_records_from_previous_dates(client, s
     response = client.get("/api/staff/queue")
 
     assert response.status_code == 200
-    assert response.get_json()["queue"] == []
+    assert [row["ticket_number"] for row in response.get_json()["queue"]] == ["C-031"]
 
 
 def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
