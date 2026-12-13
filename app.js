@@ -362,8 +362,8 @@ function selectTicket(number) {
   status.textContent = statusLabel(ticket.status);
   status.className = `pill ${statusClass(ticket.status)}`;
   document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
-  document.getElementById("staff-status").value = ticket.status;
-  document.getElementById("staff-save-status").disabled = false;
+  document.getElementById("staff-complete").disabled = !["Called", "In service"].includes(ticket.status);
+  document.getElementById("staff-missing").disabled = ticket.status !== "Called";
   renderQueue();
 }
 async function refreshStaffQueue() {
@@ -390,33 +390,26 @@ document.getElementById("staff-search").addEventListener("click", async () => {
       document.getElementById("selected-time").textContent = `Checked in at ${new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
       document.getElementById("selected-status").textContent = statusLabel(ticket.status);
       document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
-      document.getElementById("staff-status").value = ticket.status;
-      document.getElementById("staff-save-status").disabled = false;
+      document.getElementById("staff-complete").disabled = !["Called", "In service"].includes(ticket.status);
+      document.getElementById("staff-missing").disabled = ticket.status !== "Called";
     }
   } catch (error) { output.textContent = error.message; }
 });
-document.getElementById("staff-save-status").addEventListener("click", async () => {
-  if (!selectedTicket) { notify("Select a patient from the queue before changing status."); return; }
-  const status = document.getElementById("staff-status").value;
+async function applyStaffQueueAction(status) {
+  if (!selectedTicket) { notify("Select the currently called patient first."); return; }
   try {
-    const result = await staffRequest(`/api/staff/tickets/${encodeURIComponent(selectedTicket)}/status`, {
+    const result = await staffRequest("/api/staff/tickets/" + encodeURIComponent(selectedTicket) + "/status", {
       method: "PATCH", body: JSON.stringify({ status })
     });
+    selectedTicket = "";
     await refreshStaffQueue();
-    if (status === "Called") {
-      const delivery = result.notification;
-      notify(delivery === "sent"
-        ? "Patient called and notification sent."
-        : delivery === "not_configured"
-          ? "Patient called, but the selected notification channel is not configured."
-          : delivery === "failed"
-            ? "Patient called, but notification delivery failed."
-            : "Patient called. No notification contact is available.");
-    } else {
-      notify(result.message || "Patient status saved.");
-    }
+    if (result.next_patient) {
+      notify(status === "Missing" ? "Patient marked missing. " + result.next_patient.ticket_number + " is now called." : "Service completed. " + result.next_patient.ticket_number + " is now called.");
+    } else { notify(result.message || "Queue action saved."); }
   } catch (error) { notify(error.message); }
-});
+}
+document.getElementById("staff-complete").addEventListener("click", () => applyStaffQueueAction("Complete"));
+document.getElementById("staff-missing").addEventListener("click", () => applyStaffQueueAction("Missing"));
 document.getElementById("staff-undo").addEventListener("click", async () => {
   try {
     const result = await staffRequest("/api/staff/undo", { method: "POST" });
