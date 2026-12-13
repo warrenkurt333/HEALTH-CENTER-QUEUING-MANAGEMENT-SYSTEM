@@ -1,23 +1,20 @@
 """Server-side email/SMS delivery for private patient ticket links."""
 import base64
+import json
 import logging
-import smtplib
 from email.message import EmailMessage
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-
 
 logger = logging.getLogger(__name__)
 
 
 def _log_delivery_failure(channel, error):
     """Log diagnostic metadata only; never log message content or credentials."""
-    smtp_code = getattr(error, "smtp_code", None)
+    status_code = getattr(error, "code", None)
     logger.warning(
-        "%s notification delivery failed (error_type=%s, smtp_code=%s)",
-        channel,
-        type(error).__name__,
-        smtp_code,
+        "%s notification delivery failed (error_type=%s, http_status=%s)",
+        channel, type(error).__name__, status_code,
     )
 
 
@@ -32,29 +29,56 @@ def _to_e164_ph(number):
     raise ValueError("Use a valid Philippine mobile number.")
 
 
-def _send_smtp_message(message, config):
-    """Send through authenticated SMTP only after upgrading the connection to TLS."""
-    required = ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD")
-    if not all(config.get(key) for key in required):
-        return False
-    if not config.get("SMTP_USE_TLS", True):
-        raise RuntimeError("SMTP TLS is required; refusing an unencrypted login.")
+def _gmail_configured(config):
+    return all(config.get(key) for key in (
+        "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET",
+        "GMAIL_REFRESH_TOKEN", "GMAIL_SENDER_EMAIL",
+    ))
 
-    with smtplib.SMTP(config["SMTP_HOST"], config.get("SMTP_PORT", 587), timeout=15) as smtp:
-        smtp.ehlo()
-        smtp.starttls()
-        smtp.ehlo()
-        smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
-        smtp.send_message(message)
-    return True
+
+def _send_gmail_api_message(message, config):
+    """Refresh an OAuth access token and send a MIME message using Gmail API."""
+    if not _gmail_configured(config):
+        return False
+
+    token_request = Request(
+        "https://oauth2.googleapis.com/token",
+        data=urlencode({
+            "client_id": config["GMAIL_CLIENT_ID"],
+            "client_secret": config["GMAIL_CLIENT_SECRET"],
+            "refresh_token": config["GMAIL_REFRESH_TOKEN"],
+            "grant_type": "refresh_token",
+        }).encode("utf-8"),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urlopen(token_request, timeout=20) as response:
+        token_data = json.loads(response.read().decode("utf-8"))
+
+    access_token = token_data.get("access_token")
+    if not access_token:
+        raise RuntimeError("Google OAuth response did not include an access token.")
+
+    raw_message = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii").rstrip("=")
+    gmail_request = Request(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        data=json.dumps({"raw": raw_message}).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urlopen(gmail_request, timeout=20) as response:
+        return 200 <= response.status < 300
 
 
 def _send_email(to_email, ticket_number, ticket_url, config):
-    if not config.get("SMTP_FROM_EMAIL"):
+    if not _gmail_configured(config):
         return False
     message = EmailMessage()
     message["Subject"] = f"Your Health Center ticket {ticket_number}"
-    message["From"] = config["SMTP_FROM_EMAIL"]
+    message["From"] = config["GMAIL_SENDER_EMAIL"]
     message["To"] = to_email
     message.set_content(
         f"Your walk-in ticket is {ticket_number}.\n"
@@ -62,7 +86,7 @@ def _send_email(to_email, ticket_number, ticket_url, config):
         f"{ticket_url}\n\n"
         "Do not share this private link with anyone."
     )
-    return _send_smtp_message(message, config)
+    return _send_gmail_api_message(message, config)
 
 
 def _send_sms(number, ticket_number, ticket_url, config):
@@ -122,30 +146,31 @@ def send_call_notification(channel, email, mobile_number, ticket_number, config)
                 "Body": f"Health Center: Queue {ticket_number} is now being called. Please proceed to the designated area.",
             }).encode()
             credentials = base64.b64encode(f"{sid}:{token}".encode()).decode()
-            req = Request(
+            request = Request(
                 f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
                 data=data,
                 headers={"Authorization": f"Basic {credentials}", "Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
             )
-            with urlopen(req, timeout=15) as response:
+            with urlopen(request, timeout=15) as response:
                 return "sent" if 200 <= response.status < 300 else "failed"
         except Exception as error:
             _log_delivery_failure("SMS call", error)
             return "failed"
+
     if channel == "Email" and email:
-        if not config.get("SMTP_FROM_EMAIL"):
+        if not _gmail_configured(config):
             return "not_configured"
         try:
             message = EmailMessage()
             message["Subject"] = f"Your turn: Health Center queue {ticket_number}"
-            message["From"] = config["SMTP_FROM_EMAIL"]
+            message["From"] = config["GMAIL_SENDER_EMAIL"]
             message["To"] = email
             message.set_content(
                 f"Your Health Center queue number {ticket_number} is now being called. "
                 "Please proceed to the designated area."
             )
-            return "sent" if _send_smtp_message(message, config) else "not_configured"
+            return "sent" if _send_gmail_api_message(message, config) else "not_configured"
         except Exception as error:
             _log_delivery_failure("Gmail call", error)
             return "failed"
