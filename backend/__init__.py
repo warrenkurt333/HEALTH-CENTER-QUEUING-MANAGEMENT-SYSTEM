@@ -1,4 +1,6 @@
 """Application factory for the Health Center Queue Management System."""
+from datetime import timedelta
+
 from flask import Flask
 
 from backend.config import load_app_config
@@ -21,6 +23,13 @@ def create_app(test_config=None):
 
     if test_config:
         app.config.update(test_config)
+
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=not app.config.get("TESTING", False),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    )
 
     app.register_blueprint(pages_bp)
     app.register_blueprint(health_bp)
