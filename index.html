@@ -21,9 +21,15 @@
         <p class="intro">Join the walk-in queue. Once you have a ticket, you can wait wherever works for you.</p>
         <div class="option-list">
           <button class="option-card" id="start-checkin"><span class="option-icon">▤</span><span class="option-copy"><strong>Start check-in</strong><small>Enter a few details to get a digital ticket.</small></span><span class="option-arrow">→</span></button>
-          <button class="option-card" id="scan-checkin"><span class="option-icon">▦</span><span class="option-copy"><strong>Scan a check-in QR</strong><small>Use your check-in QR code to begin.</small></span><span class="option-arrow">→</span></button>
+          <div class="kiosk-qr-card">
+            <img class="kiosk-qr-image" src="/api/kiosk/qr" alt="QR code linking directly to 02 / YOUR DETAILS">
+            <div class="kiosk-qr-copy">
+              <strong>Scan to open 02 / YOUR DETAILS</strong>
+              <small>Use your phone camera to scan this QR code and go directly to the patient registration form.</small>
+            </div>
+          </div>
         </div>
-        <div class="info-note"><span class="note-icon">▯</span><span>On your phone? Scan the QR code posted at reception to check in.</span></div>
+        <div class="info-note"><span class="note-icon">ⓘ</span><span>Already at the kiosk? Select Start check-in to continue manually.</span></div>
       </div>
       <footer class="footer">Need a hand? Visit reception.</footer>
     </section>
