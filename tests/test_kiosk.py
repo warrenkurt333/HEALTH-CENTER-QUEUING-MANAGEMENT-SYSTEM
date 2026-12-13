@@ -59,6 +59,9 @@ class FakeSupabase:
             "id": number,
             "ticket_number": f"C-{number:03d}",
             "queue_date": params["p_queue_date"],
+            "first_name": params["p_first_name"],
+            "middle_name": params["p_middle_name"],
+            "last_name": params["p_last_name"],
             "status": "Waiting",
             "priority": params["p_priority"],
             "priority_score": 1,
@@ -206,6 +209,8 @@ def test_ticket_lookup_requires_private_token_and_does_not_return_contact(client
     body = response.get_json()
     assert response.status_code == 200
     assert body["ticket"]["ticket_number"] == ticket_number
+    assert body["ticket"]["patient_name"] == "Alex Santos Reyes"
+    assert body["ticket"]["checked_in_at"]
     assert "contact" not in body["ticket"]
     assert "first_name" not in body["ticket"]
     assert "ticket_token_hash" not in body["ticket"]
