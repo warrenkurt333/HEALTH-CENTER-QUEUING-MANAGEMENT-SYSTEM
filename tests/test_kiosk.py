@@ -354,153 +354,121 @@ def test_registration_rejects_missing_contact_methods(client):
     assert response.status_code == 400
 
 
-def test_gmail_smtp_sends_private_ticket_over_starttls(monkeypatch):
+
+def test_gmail_api_sends_private_ticket(monkeypatch):
+    import json
+    import base64
+    from email import message_from_bytes
     from backend.services import notification_service
 
-    events = []
-    sent_messages = []
+    calls = []
 
-    class FakeSMTP:
-        def __init__(self, host, port, timeout):
-            events.append(("connect", host, port, timeout))
-
+    class Response:
+        status = 200
+        def __init__(self, payload):
+            self.payload = payload
         def __enter__(self):
             return self
-
         def __exit__(self, *_args):
             return False
+        def read(self):
+            return json.dumps(self.payload).encode("utf-8")
 
-        def ehlo(self):
-            events.append(("ehlo",))
+    def fake_urlopen(request, timeout):
+        calls.append(request)
+        if request.full_url == "https://oauth2.googleapis.com/token":
+            return Response({"access_token": "test-access-token"})
+        return Response({"id": "test-message-id"})
 
-        def starttls(self):
-            events.append(("starttls",))
-
-        def login(self, username, password):
-            events.append(("login", username, password))
-
-        def send_message(self, message):
-            events.append(("send",))
-            sent_messages.append(message)
-
-    monkeypatch.setattr(notification_service.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(notification_service, "urlopen", fake_urlopen)
     config = {
-        "SMTP_HOST": "smtp.gmail.com",
-        "SMTP_PORT": 587,
-        "SMTP_USERNAME": "clinic.test@gmail.com",
-        "SMTP_PASSWORD": "fake-app-password-for-test",
-        "SMTP_FROM_EMAIL": "clinic.test@gmail.com",
-        "SMTP_USE_TLS": True,
+        "GMAIL_CLIENT_ID": "test-client-id",
+        "GMAIL_CLIENT_SECRET": "test-client-secret",
+        "GMAIL_REFRESH_TOKEN": "test-refresh-token",
+        "GMAIL_SENDER_EMAIL": "clinic.test@gmail.com",
     }
     ticket_url = "https://clinic.example.test/#ticket=fake-private-token"
-
     result = notification_service.send_ticket_notifications(
-        email="patient.test@gmail.com",
-        mobile_number=None,
-        ticket_number="C-001",
-        ticket_url=ticket_url,
-        config=config,
+        email="patient.test@gmail.com", mobile_number=None,
+        ticket_number="C-001", ticket_url=ticket_url, config=config,
     )
 
     assert result == {"email": "sent", "sms": "not_provided"}
-    assert [event[0] for event in events] == [
-        "connect", "ehlo", "starttls", "ehlo", "login", "send"
-    ]
-    assert sent_messages[0]["To"] == "patient.test@gmail.com"
-    assert sent_messages[0]["Subject"] == "Your Health Center ticket C-001"
-    assert ticket_url in sent_messages[0].get_content()
+    assert len(calls) == 2
+    assert calls[0].full_url == "https://oauth2.googleapis.com/token"
+    assert calls[1].full_url.endswith("/users/me/messages/send")
+    assert calls[1].headers["Authorization"] == "Bearer test-access-token"
+    raw = json.loads(calls[1].data.decode("utf-8"))["raw"]
+    decoded = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+    message = message_from_bytes(decoded)
+    assert message["To"] == "patient.test@gmail.com"
+    assert ticket_url in message.get_payload(decode=True).decode("utf-8")
 
 
-def test_gmail_smtp_refuses_to_login_without_tls(monkeypatch):
-    from backend.services import notification_service
-
-    login_attempted = False
-
-    class FakeSMTP:
-        def __init__(self, *_args, **_kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def login(self, *_args):
-            nonlocal login_attempted
-            login_attempted = True
-
-    monkeypatch.setattr(notification_service.smtplib, "SMTP", FakeSMTP)
-    config = {
-        "SMTP_HOST": "smtp.gmail.com",
-        "SMTP_PORT": 587,
-        "SMTP_USERNAME": "clinic.test@gmail.com",
-        "SMTP_PASSWORD": "fake-app-password-for-test",
-        "SMTP_FROM_EMAIL": "clinic.test@gmail.com",
-        "SMTP_USE_TLS": False,
-    }
-
-    result = notification_service.send_ticket_notifications(
-        email="patient.test@gmail.com",
-        mobile_number=None,
-        ticket_number="C-002",
-        ticket_url="https://clinic.example.test/#ticket=fake-token",
-        config=config,
+def test_gmail_api_missing_credentials_is_not_configured():
+    from backend.services.notification_service import send_ticket_notifications
+    result = send_ticket_notifications(
+        email="patient.test@gmail.com", mobile_number=None,
+        ticket_number="C-002", ticket_url="https://clinic.example.test/ticket",
+        config={},
     )
+    assert result == {"email": "not_configured", "sms": "not_provided"}
 
-    assert result == {"email": "failed", "sms": "not_provided"}
-    assert login_attempted is False
 
-def test_gmail_failure_is_logged_without_credentials_or_patient_data(monkeypatch, caplog):
+def test_gmail_api_failure_logs_no_secrets_or_patient_data(monkeypatch, caplog):
     import logging
+    from urllib.error import HTTPError
     from backend.services import notification_service
 
-    class FailingSMTP:
-        def __init__(self, *_args, **_kwargs):
-            pass
+    def fail_urlopen(_request, timeout):
+        raise HTTPError("https://gmail.googleapis.com", 403, "forbidden", {}, None)
 
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def ehlo(self):
-            pass
-
-        def starttls(self):
-            pass
-
-        def login(self, *_args):
-            raise notification_service.smtplib.SMTPAuthenticationError(
-                535, b"authentication rejected"
-            )
-
-    monkeypatch.setattr(notification_service.smtplib, "SMTP", FailingSMTP)
+    monkeypatch.setattr(notification_service, "urlopen", fail_urlopen)
     config = {
-        "SMTP_HOST": "smtp.gmail.com",
-        "SMTP_PORT": 587,
-        "SMTP_USERNAME": "clinic-secret@gmail.com",
-        "SMTP_PASSWORD": "never-log-this-app-password",
-        "SMTP_FROM_EMAIL": "clinic-secret@gmail.com",
-        "SMTP_USE_TLS": True,
+        "GMAIL_CLIENT_ID": "private-client-id",
+        "GMAIL_CLIENT_SECRET": "private-client-secret",
+        "GMAIL_REFRESH_TOKEN": "private-refresh-token",
+        "GMAIL_SENDER_EMAIL": "clinic-private@gmail.com",
     }
-
     with caplog.at_level(logging.WARNING, logger=notification_service.__name__):
         result = notification_service.send_ticket_notifications(
-            email="patient-private@gmail.com",
-            mobile_number=None,
+            email="patient-private@gmail.com", mobile_number=None,
             ticket_number="C-099",
             ticket_url="https://clinic.example.test/#ticket=private-token",
             config=config,
         )
-
     assert result == {"email": "failed", "sms": "not_provided"}
-    assert "Gmail ticket notification delivery failed" in caplog.text
-    assert "SMTPAuthenticationError" in caplog.text
-    assert "535" in caplog.text
-    assert "never-log-this-app-password" not in caplog.text
-    assert "clinic-secret@gmail.com" not in caplog.text
-    assert "patient-private@gmail.com" not in caplog.text
-    assert "private-token" not in caplog.text
+    assert "http_status=403" in caplog.text
+    for value in ("private-client-id", "private-client-secret", "private-refresh-token",
+                  "clinic-private@gmail.com", "patient-private@gmail.com", "private-token"):
+        assert value not in caplog.text
 
+
+def test_gmail_api_call_notification_uses_gmail_api(monkeypatch):
+    import json
+    from backend.services import notification_service
+
+    requests = []
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+        def read(self):
+            return json.dumps({"access_token": "test-access-token"}).encode()
+
+    def fake_urlopen(request, timeout):
+        requests.append(request)
+        return Response()
+
+    monkeypatch.setattr(notification_service, "urlopen", fake_urlopen)
+    config = {
+        "GMAIL_CLIENT_ID": "id", "GMAIL_CLIENT_SECRET": "secret",
+        "GMAIL_REFRESH_TOKEN": "refresh", "GMAIL_SENDER_EMAIL": "clinic.test@gmail.com",
+    }
+    result = notification_service.send_call_notification(
+        "Email", "patient.test@gmail.com", None, "C-003", config,
+    )
+    assert result == "sent"
+    assert requests[-1].full_url.endswith("/users/me/messages/send")
