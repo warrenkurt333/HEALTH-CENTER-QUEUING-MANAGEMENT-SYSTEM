@@ -66,10 +66,14 @@
           </label>
 
           <fieldset class="channel-field">
-            <legend>Contact Information <b>*</b></legend>
-            <p class="field-help">Provide at least one contact method. You may provide both.</p>
-            <label class="field full-field" for="email"><span>Email Address</span><input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" maxlength="254"></label>
-            <label class="field full-field" for="mobile-number"><span>Mobile Number</span><input id="mobile-number" name="mobileNumber" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX" maxlength="20"></label>
+            <legend>My Ticket Delivery Method <b>*</b></legend>
+            <p class="field-help">Choose where you want your private My Ticket link sent.</p>
+            <div class="channel-options">
+              <label class="channel-choice"><input type="radio" name="notificationChannel" value="SMS" checked><span>SMS</span></label>
+              <label class="channel-choice"><input type="radio" name="notificationChannel" value="Email"><span>Gmail</span></label>
+            </div>
+            <label class="field full-field" id="mobile-field" for="mobile-number"><span>Mobile Number <b>*</b></span><input id="mobile-number" name="mobileNumber" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX" maxlength="20" required></label>
+            <label class="field full-field" id="email-field" for="email" hidden><span>Gmail Address <b>*</b></span><input id="email" name="email" type="email" autocomplete="email" placeholder="name@gmail.com" maxlength="254" disabled></label>
           </fieldset>
           <p class="privacy-note"><span>◇</span> The public display shows only ticket numbers, never patient names.</p>
           <p class="form-error" id="form-error" role="alert"></p>
