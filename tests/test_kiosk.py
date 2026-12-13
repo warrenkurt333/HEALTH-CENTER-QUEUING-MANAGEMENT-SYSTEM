@@ -92,6 +92,9 @@ def client(supabase):
         "TESTING": True,
         "SUPABASE_CLIENT": supabase,
         "PUBLIC_BASE_URL": "http://clinic.example.test",
+        "SECRET_KEY": "test-session-secret",
+        "STAFF_USERNAME": "clinic-staff",
+        "STAFF_PASSWORD": "test-only-password",
     })
     with app.test_client() as test_client:
         yield test_client
@@ -269,13 +272,26 @@ def test_qr_endpoint_returns_png(client):
 
 
 
-def test_staff_queue_is_available_without_access_token(client):
+def test_staff_api_rejects_unauthenticated_requests(client):
     response = client.get("/api/staff/queue")
-    assert response.status_code == 200
+    assert response.status_code == 401
+
+
+def test_staff_login_rejects_invalid_credentials_and_accepts_valid_credentials(client):
+    invalid = client.post("/api/staff/login", json={"username": "wrong", "password": "wrong"})
+    assert invalid.status_code == 401
+    valid = client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    assert valid.status_code == 200
+    assert valid.get_json()["authenticated"] is True
+    assert client.get("/api/staff/session").get_json()["authenticated"] is True
+    assert client.get("/api/staff/queue").status_code == 200
+    client.post("/api/staff/logout")
+    assert client.get("/api/staff/queue").status_code == 401
 
 
 
 def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     from backend.utils.time_utils import clinic_now
 
     queue_date = clinic_now("Asia/Manila").date().isoformat()
@@ -298,6 +314,7 @@ def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
 
 
 def test_staff_bst_search_status_update_and_undo(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
     ticket_number = created["ticket"]["ticket_number"]
     found = client.get(f"/api/staff/tickets/{ticket_number}")
