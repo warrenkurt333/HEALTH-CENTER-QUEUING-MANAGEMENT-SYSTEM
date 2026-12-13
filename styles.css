@@ -255,3 +255,11 @@ main,.prototype-bar{min-width:0}
 @media(max-width:380px){
   .header-nav{width:100%;justify-content:flex-end}
 }
+
+
+/* Patient-selected private ticket delivery */
+.channel-options{display:flex;gap:12px;margin:12px 0 16px}
+.channel-choice{display:flex;align-items:center;gap:9px;min-width:112px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:600;cursor:pointer}
+.channel-choice:has(input:checked){border-color:var(--green);background:var(--mint);color:var(--green)}
+.channel-choice input{accent-color:var(--green);width:17px;height:17px}
+.channel-field [hidden]{display:none!important}
