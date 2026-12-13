@@ -335,30 +335,3 @@ main,.prototype-bar{min-width:0}
 .patient-detail-item strong{display:block;color:var(--ink);font-size:13px;overflow-wrap:anywhere}
 #queue-live-status.queue-closed{color:#a13b32}
 @media(max-width:620px){.staff-heading-actions{justify-content:flex-start}.patient-details-modal{padding:17px}.patient-details-grid{grid-template-columns:1fr}.patient-details-modal-head{align-items:flex-start}}
-
-
-/* Waiting-room display footer navigation */
-.display-footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.display-back-button{
-  min-height:40px;
-  margin-left:auto;
-  padding:9px 16px;
-  border:1px solid rgba(201,247,139,.55);
-  border-radius:9px;
-  background:var(--lime);
-  color:var(--dark);
-  font:800 11px Inter,sans-serif;
-  letter-spacing:.025em;
-  white-space:nowrap;
-  cursor:pointer;
-  flex:0 0 auto;
-  transition:background .18s ease,transform .18s ease;
-}
-.display-back-button:hover{background:#d9ffab;transform:translateY(-1px)}
-@media(max-width:760px){
-  .display-footer{justify-content:space-between}
-  .display-back-button{margin:6px auto 0;flex-basis:100%;width:100%;max-width:240px}
-}
-@media(max-width:420px){
-  .display-back-button{min-height:42px;font-size:11px}
-}
