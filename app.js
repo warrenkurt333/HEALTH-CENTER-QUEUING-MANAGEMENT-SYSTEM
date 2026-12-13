@@ -25,7 +25,7 @@ function notify(message) {
 viewControls.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); showView("kiosk"); }));
 document.getElementById("start-checkin").addEventListener("click", () => showView("form"));
-document.getElementById("scan-checkin").addEventListener("click", () => notify("Scan the clinic QR code with your phone camera. It opens this registration form."));
+
 document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showView("kiosk")));
 const channelInputs = [...document.querySelectorAll('input[name="notificationChannel"]')];
 const emailField = document.getElementById("email-field");
