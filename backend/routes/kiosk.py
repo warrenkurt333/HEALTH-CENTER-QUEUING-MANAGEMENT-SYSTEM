@@ -10,7 +10,7 @@ kiosk_bp = Blueprint("kiosk", __name__)
 @kiosk_bp.get("/api/kiosk/qr")
 def kiosk_qr():
     base_url = current_app.config["PUBLIC_BASE_URL"] or request.host_url.rstrip("/")
-    image = qrcode.make(f"{base_url}/?mode=qr")
+    image = qrcode.make(f"{base_url}/")
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     buffer.seek(0)
