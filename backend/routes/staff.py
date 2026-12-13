@@ -1,5 +1,7 @@
 """Staff queue management endpoints backed by Supabase and in-memory data structures."""
-from flask import Blueprint, current_app, jsonify, request
+import hmac
+
+from flask import Blueprint, current_app, jsonify, request, session
 
 from backend.services.queue_structures import UndoStack, build_queue_structures
 from backend.services.supabase_service import get_supabase_client
@@ -11,6 +13,48 @@ undo_stack = UndoStack()
 ACTIVE_STATUSES = {"Waiting", "Called", "In service"}
 ALLOWED_STATUSES = ACTIVE_STATUSES | {"Complete", "Missing"}
 STATUS_ALIASES = {"In Queue": "Waiting", "Completed": "Complete"}
+
+
+@staff_bp.before_request
+def require_staff_login():
+    public_endpoints = {"staff.staff_login", "staff.staff_session", "staff.staff_logout"}
+    if request.endpoint in public_endpoints:
+        return None
+    if not session.get("staff_authenticated"):
+        return jsonify({"error": "Please log in with a staff account to continue."}), 401
+    return None
+
+
+@staff_bp.get("/api/staff/session")
+def staff_session():
+    return jsonify({"authenticated": bool(session.get("staff_authenticated"))})
+
+
+@staff_bp.post("/api/staff/login")
+def staff_login():
+    configured_username = current_app.config.get("STAFF_USERNAME", "")
+    configured_password = current_app.config.get("STAFF_PASSWORD", "")
+    if not configured_username or not configured_password:
+        return jsonify({"error": "Staff login is not configured. Ask the system administrator."}), 503
+
+    body = request.get_json(silent=True) or {}
+    username = str(body.get("username", ""))
+    password = str(body.get("password", ""))
+    username_ok = hmac.compare_digest(username.encode("utf-8"), configured_username.encode("utf-8"))
+    password_ok = hmac.compare_digest(password.encode("utf-8"), configured_password.encode("utf-8"))
+    if not username_ok or not password_ok:
+        return jsonify({"error": "Incorrect username or password."}), 401
+
+    session.clear()
+    session["staff_authenticated"] = True
+    session.permanent = True
+    return jsonify({"authenticated": True, "message": "Login successful."})
+
+
+@staff_bp.post("/api/staff/logout")
+def staff_logout():
+    session.clear()
+    return jsonify({"authenticated": False, "message": "You have been logged out."})
 
 
 def _staff_safe_ticket(ticket):
