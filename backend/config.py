@@ -14,6 +14,7 @@ def load_app_config():
         "SUPABASE_URL": os.getenv("SUPABASE_URL", ""),
         "SUPABASE_SECRET_KEY": os.getenv("SUPABASE_SECRET_KEY", ""),
         "CLINIC_TIMEZONE": os.getenv("CLINIC_TIMEZONE", "Asia/Manila"),
+        "MAX_QUEUE_CAPACITY": 200,
         "SECRET_KEY": os.getenv("FLASK_SECRET_KEY") or os.urandom(32),
         "STAFF_USERNAME": os.getenv("STAFF_USERNAME", ""),
         "STAFF_PASSWORD": os.getenv("STAFF_PASSWORD", ""),
