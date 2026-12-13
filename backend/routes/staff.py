@@ -125,16 +125,14 @@ def get_staff_queue():
         if state["is_open"]:
             _call_next_waiting(records)
         _queue_date, records = _today_records()
-        priority_queue, _tree = build_queue_structures(records)
-        waiting_records = priority_queue.to_list()
-        waiting_ids = {row["id"] for row in waiting_records}
-        other_records = sorted(
-            (row for row in records if row["id"] not in waiting_ids),
-            key=lambda row: int(row["id"]),
-        )
-        ordered_records = waiting_records + [
-            row for row in other_records
-            if row.get("status") in {"Called", "In service"}
+        active_records = [
+            {**row, "status": "Waiting"}
+            for row in records if row.get("status") in ACTIVE_STATUSES
+        ]
+        priority_queue, _tree = build_queue_structures(active_records)
+        ordered_records = [
+            next(row for row in records if row["id"] == queued["id"])
+            for queued in priority_queue.to_list()
         ]
         ordered_records = [_staff_safe_ticket(row) for row in ordered_records]
         return jsonify({
