@@ -61,7 +61,11 @@ def register_patient():
             "mobile_number": payload["mobile_number"],
             "ticket_token_hash": token_hash,
         }).eq("ticket_number", ticket["ticket_number"]).eq("queue_date", now.date().isoformat()).eq("queue_cycle", current_cycle).execute()
-    except Exception:
+    except Exception as exc:
+        if "QUEUE_CAPACITY_REACHED" in str(exc):
+            return jsonify({
+                "error": "The queue has reached its limit of 200 patients. Please approach reception for assistance."
+            }), 409
         current_app.logger.exception("Supabase patient registration failed")
         return jsonify({
             "error": "We couldn't complete check-in. Please try again or visit reception."
