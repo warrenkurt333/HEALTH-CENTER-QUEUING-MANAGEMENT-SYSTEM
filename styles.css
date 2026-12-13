@@ -281,3 +281,14 @@ main,.prototype-bar{min-width:0}
  .display-topbar{height:auto;flex-wrap:wrap;padding:12px 18px}
  .display-admin-tabs{order:3;flex-basis:100%}
 }
+
+.workflow-section{width:100%;margin-top:22px;padding-top:24px;border-top:1px solid var(--line)}
+.workflow-heading{display:grid;gap:7px;margin-bottom:15px}
+.workflow-heading h2{font-size:25px;letter-spacing:-.7px;margin:0;color:var(--ink)}
+.workflow-heading p{font-size:13px;color:var(--muted);margin:0;line-height:1.5}
+.workflow-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.workflow-list li{display:flex;align-items:flex-start;gap:12px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:13px;min-width:0}
+.workflow-number{width:30px;height:30px;display:grid;place-items:center;flex-shrink:0;border-radius:9px;background:var(--mint);color:var(--green);font-size:11px;font-weight:800}
+.workflow-list li strong{display:block;font-size:13px;color:var(--ink);margin:1px 0 5px}
+.workflow-list li p{font-size:12px;line-height:1.5;color:var(--muted);margin:0}
+@media(max-width:640px){.workflow-list{grid-template-columns:1fr}.workflow-heading h2{font-size:22px}}
