@@ -35,6 +35,10 @@ class FakeQuery:
         self.update_values = values
         return self
 
+    def insert(self, values):
+        self.insert_values = values
+        return self
+
     def execute(self):
         rows = self.rows
         for op, key, value in self.filters:
@@ -45,6 +49,10 @@ class FakeQuery:
         if self.update_values is not None:
             for row in rows:
                 row.update(self.update_values)
+        if getattr(self, "insert_values", None) is not None:
+            inserted = self.insert_values if isinstance(self.insert_values, list) else [self.insert_values]
+            self.rows.extend(inserted)
+            rows = inserted
         return FakeResponse(rows, count=len(rows))
 
 
@@ -55,12 +63,14 @@ class FakeSupabase:
 
     def rpc(self, name, params):
         if name == "close_queue_cycle":
-            for row in self.rows:
-                if row.get("queue_cycle", 1) == self.queue_control["cycle_number"]:
-                    row["archived_at"] = params["p_closed_at"]
+            deleted = [dict(row) for row in self.rows]
+            self.rows.clear()
             self.queue_control["is_open"] = False
-            return type("Rpc", (), {"execute": lambda inner: FakeResponse({"queue_open": False})})()
+            return type("Rpc", (), {"execute": lambda inner: FakeResponse({
+                "queue_open": False, "deleted_records": deleted
+            })})()
         if name == "open_queue_cycle":
+            self.rows.clear()
             self.queue_control["cycle_number"] += 1
             self.queue_control["is_open"] = True
             return type("Rpc", (), {"execute": lambda inner: FakeResponse({"queue_open": True, "cycle_number": self.queue_control["cycle_number"]})})()
@@ -428,18 +438,25 @@ def test_staff_can_close_and_reopen_queue_with_new_ticket_cycle(client, supabase
     closed = client.post("/api/staff/queue/close")
     assert closed.status_code == 200
     assert supabase.queue_control["is_open"] is False
-    assert supabase.rows[0]["archived_at"]
+    assert supabase.rows == []
+    assert closed.get_json()["deleted_count"] == 1
 
     blocked = client.post("/api/check-ins", json=valid_patient(firstName="Taylor"))
     assert blocked.status_code == 409
 
+    restored = client.post("/api/staff/undo")
+    assert restored.status_code == 200
+    assert restored.get_json()["restored_count"] == 1
+    assert supabase.rows[0]["first_name"] == "Alex"
+
     opened = client.post("/api/staff/queue/open")
     assert opened.status_code == 200
     assert supabase.queue_control["cycle_number"] == 2
+    assert supabase.rows == []
     second = client.post("/api/check-ins", json=valid_patient(firstName="Taylor")).get_json()
     assert second["ticket"]["ticket_number"] == "C-001"
-    assert supabase.rows[0]["first_name"] == "Alex"
-    assert supabase.rows[1]["first_name"] == "Taylor"
+    assert len(supabase.rows) == 1
+    assert supabase.rows[0]["first_name"] == "Taylor"
 
 
 def test_staff_patient_details_endpoint_returns_submitted_fields_only_to_staff(client, supabase):
