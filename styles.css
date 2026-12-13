@@ -263,3 +263,21 @@ main,.prototype-bar{min-width:0}
 .channel-choice:has(input:checked){border-color:var(--green);background:var(--mint);color:var(--green)}
 .channel-choice input{accent-color:var(--green);width:17px;height:17px}
 .channel-field [hidden]{display:none!important}
+
+
+/* Administrator dashboard tabs: switch between walk-in queue and waiting-room display */
+.admin-tabs{display:flex;align-items:center;gap:6px;padding:5px;background:#edf3ef;border:1px solid var(--line);border-radius:11px;width:max-content;max-width:100%;overflow-x:auto}
+.admin-tab{border:0;border-radius:8px;padding:10px 15px;min-height:40px;background:transparent;color:var(--muted);font:700 11px Inter,sans-serif;letter-spacing:.035em;white-space:nowrap;cursor:pointer}
+.admin-tab:hover{background:#fff;color:var(--green)}
+.admin-tab.active{background:var(--green);color:#fff;box-shadow:0 2px 5px #12352a20}
+.staff-content>.admin-tabs{margin-bottom:2px}
+.display-admin-tabs{background:#1b3b34;border-color:#35594f}
+.display-admin-tabs .admin-tab{color:#afcbc0}
+.display-admin-tabs .admin-tab:hover{background:#285247;color:#fff}
+.display-admin-tabs .admin-tab.active{background:var(--lime);color:var(--dark)}
+@media(max-width:760px){
+ .admin-tabs{width:100%;display:flex}
+ .admin-tab{flex:1;padding:9px 8px;font-size:10px}
+ .display-topbar{height:auto;flex-wrap:wrap;padding:12px 18px}
+ .display-admin-tabs{order:3;flex-basis:100%}
+}
