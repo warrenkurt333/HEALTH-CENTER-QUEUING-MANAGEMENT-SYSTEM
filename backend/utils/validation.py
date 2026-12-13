@@ -59,6 +59,16 @@ def validate_payload(data, today=None):
             email = legacy_contact
         elif legacy_channel == "SMS":
             mobile_number = legacy_contact
+    if legacy_channel not in {"", "SMS", "Email"}:
+        return None, "Choose either SMS or Gmail for My Ticket delivery."
+    if legacy_channel == "SMS" and (not mobile_number or email):
+        return None, "Enter a mobile number only for SMS delivery."
+    if legacy_channel == "Email" and (not email or mobile_number):
+        return None, "Enter a Gmail address only for Gmail delivery."
+    if email and not legacy_channel:
+        legacy_channel = "Email"
+    elif mobile_number and not legacy_channel:
+        legacy_channel = "SMS"
 
     if not first_name or not last_name or not sex or not birth_value or not reason:
         return None, "Please complete all required fields."
@@ -86,8 +96,8 @@ def validate_payload(data, today=None):
     if reason not in VALID_REASONS:
         return None, "Please select a valid reason for visit."
 
-    if email and (len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)):
-        return None, "Please enter a valid email address."
+    if email and (len(email) > 254 or not re.fullmatch(r"[^\s@]+@gmail\.com", email, flags=re.IGNORECASE)):
+        return None, "Please enter a valid Gmail address ending in @gmail.com."
     if mobile_number:
         digits = re.sub(r"\D", "", mobile_number)
         if not 10 <= len(digits) <= 13:
@@ -95,7 +105,7 @@ def validate_payload(data, today=None):
 
     is_pwd = data.get("isPwd") is True
     is_pregnant = data.get("isPregnant") is True
-    channel = "Both" if email and mobile_number else ("Email" if email else "SMS")
+    channel = legacy_channel or ("Email" if email else "SMS")
     return {
         "first_name": first_name,
         "middle_name": middle_name or None,
