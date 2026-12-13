@@ -27,7 +27,14 @@ def require_staff_login():
 
 @staff_bp.get("/api/staff/session")
 def staff_session():
-    return jsonify({"authenticated": bool(session.get("staff_authenticated"))})
+    username_configured = bool(current_app.config.get("STAFF_USERNAME", "").strip())
+    password_configured = bool(current_app.config.get("STAFF_PASSWORD", "").strip())
+    return jsonify({
+        "authenticated": bool(session.get("staff_authenticated")),
+        "staff_username_configured": username_configured,
+        "staff_password_configured": password_configured,
+        "login_configured": username_configured and password_configured,
+    })
 
 
 @staff_bp.post("/api/staff/login")
