@@ -76,3 +76,54 @@ def send_ticket_notifications(email, mobile_number, ticket_number, ticket_url, c
         except Exception:
             result["sms"] = "failed"
     return result
+
+
+
+def send_call_notification(channel, email, mobile_number, ticket_number, config):
+    """Notify the patient through the single channel selected at check-in."""
+    if channel == "SMS" and mobile_number:
+        try:
+            sid = config.get("TWILIO_ACCOUNT_SID")
+            token = config.get("TWILIO_AUTH_TOKEN")
+            sender = config.get("TWILIO_FROM_NUMBER")
+            if not all((sid, token, sender)):
+                return "not_configured"
+            destination = _to_e164_ph(mobile_number)
+            data = urlencode({
+                "To": destination,
+                "From": sender,
+                "Body": f"Health Center: Queue {ticket_number} is now being called. Please proceed to the designated area.",
+            }).encode()
+            credentials = base64.b64encode(f"{sid}:{token}".encode()).decode()
+            req = Request(
+                f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
+                data=data,
+                headers={"Authorization": f"Basic {credentials}", "Content-Type": "application/x-www-form-urlencoded"},
+                method="POST",
+            )
+            with urlopen(req, timeout=15) as response:
+                return "sent" if 200 <= response.status < 300 else "failed"
+        except Exception:
+            return "failed"
+    if channel == "Email" and email:
+        required = ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM_EMAIL")
+        if not all(config.get(key) for key in required):
+            return "not_configured"
+        try:
+            message = EmailMessage()
+            message["Subject"] = f"Your turn: Health Center queue {ticket_number}"
+            message["From"] = config["SMTP_FROM_EMAIL"]
+            message["To"] = email
+            message.set_content(
+                f"Your Health Center queue number {ticket_number} is now being called. "
+                "Please proceed to the designated area."
+            )
+            with smtplib.SMTP(config["SMTP_HOST"], config.get("SMTP_PORT", 587), timeout=15) as smtp:
+                if config.get("SMTP_USE_TLS", True):
+                    smtp.starttls()
+                smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
+                smtp.send_message(message)
+            return "sent"
+        except Exception:
+            return "failed"
+    return "not_available"
