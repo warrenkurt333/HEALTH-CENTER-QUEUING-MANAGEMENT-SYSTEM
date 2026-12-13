@@ -1,5 +1,5 @@
 const views = [...document.querySelectorAll(".screen")];
-const switches = [...document.querySelectorAll(".switch")];
+const viewControls = [...document.querySelectorAll("[data-view]")];
 const toast = document.getElementById("toast");
 let toastTimer;
 let currentTicket = "";
@@ -10,7 +10,7 @@ let queueMetrics = { waiting_count: 0, service_count: 0, completed_count: 0 };
 
 function showView(name) {
   views.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
-  switches.forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  viewControls.forEach(button => button.classList.toggle("active", button.dataset.view === name));
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "display") refreshPublicQueue();
   if (name === "ticket") refreshPatientTicket();
@@ -22,7 +22,7 @@ function notify(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
-switches.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
+viewControls.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); showView("kiosk"); }));
 document.getElementById("start-checkin").addEventListener("click", () => showView("form"));
 document.getElementById("scan-checkin").addEventListener("click", () => notify("Scan the clinic QR code with your phone camera. It opens this registration form."));
