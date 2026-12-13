@@ -344,11 +344,22 @@ document.getElementById("staff-save-status").addEventListener("click", async () 
   if (!selectedTicket) { notify("Select a patient from the queue before changing status."); return; }
   const status = document.getElementById("staff-status").value;
   try {
-    await staffRequest(`/api/staff/tickets/${encodeURIComponent(selectedTicket)}/status`, {
+    const result = await staffRequest(`/api/staff/tickets/${encodeURIComponent(selectedTicket)}/status`, {
       method: "PATCH", body: JSON.stringify({ status })
     });
     await refreshStaffQueue();
-    notify("Patient status saved.");
+    if (status === "Called") {
+      const delivery = result.notification;
+      notify(delivery === "sent"
+        ? "Patient called and notification sent."
+        : delivery === "not_configured"
+          ? "Patient called, but the selected notification channel is not configured."
+          : delivery === "failed"
+            ? "Patient called, but notification delivery failed."
+            : "Patient called. No notification contact is available.");
+    } else {
+      notify(result.message || "Patient status saved.");
+    }
   } catch (error) { notify(error.message); }
 });
 document.getElementById("staff-undo").addEventListener("click", async () => {
