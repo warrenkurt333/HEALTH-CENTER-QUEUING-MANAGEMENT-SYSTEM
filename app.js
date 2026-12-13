@@ -361,6 +361,7 @@ function renderQueue() {
     button.addEventListener("click", () => selectTicket(ticket.ticket_number));
     rows.appendChild(button);
   });
+  document.getElementById("queue-capacity").textContent = `${queueMetrics.total || 0} / ${queueMetrics.max_capacity || 200} patients registered`;
   document.getElementById("waiting-total").textContent = queueMetrics.waiting_count;
   document.getElementById("service-total").textContent = queueMetrics.service_count;
   document.getElementById("completed-total").textContent = queueMetrics.completed_count;
