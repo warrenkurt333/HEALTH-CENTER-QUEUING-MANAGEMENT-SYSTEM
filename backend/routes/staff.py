@@ -81,8 +81,38 @@ def _today_records():
 
 
 @staff_bp.get("/api/staff/queue")
+def _call_next_waiting(records):
+    """Automatically call the highest-priority waiting patient when nobody is being served."""
+    if any(row.get("status") in {"Called", "In service"} for row in records):
+        return None
+    priority_queue, _tree = build_queue_structures(records)
+    ordered = priority_queue.to_list()
+    next_ticket = ordered[0] if ordered else None
+    if next_ticket is None:
+        return None
+    (
+        get_supabase_client()
+        .table("check_ins")
+        .update({"status": "Called"})
+        .eq("id", next_ticket["id"])
+        .execute()
+    )
+    next_ticket["status"] = "Called"
+    from backend.services.notification_service import send_call_notification
+    notification = send_call_notification(
+        channel=next_ticket.get("notification_channel"),
+        email=next_ticket.get("email"),
+        mobile_number=next_ticket.get("mobile_number"),
+        ticket_number=next_ticket["ticket_number"],
+        config=current_app.config,
+    )
+    return {"ticket_number": next_ticket["ticket_number"], "notification": notification}
+
+
 def get_staff_queue():
     try:
+        _queue_date, records = _today_records()
+        _call_next_waiting(records)
         _queue_date, records = _today_records()
         priority_queue, _tree = build_queue_structures(records)
         waiting_records = priority_queue.to_list()
@@ -164,11 +194,23 @@ def update_staff_ticket_status(ticket_number):
                 ticket_number=ticket["ticket_number"],
                 config=current_app.config,
             )
+        next_patient = None
+        if new_status in {"Complete", "Missing"}:
+            _queue_date, refreshed_records = _today_records()
+            next_patient = _call_next_waiting(refreshed_records)
         message = "Patient called." if new_status == "Called" else (
-            "Service completed. Ticket removed from the active queue."
+            "Patient marked missing. The next patient has been called."
+            if new_status == "Missing" and next_patient else
+            "Patient marked missing. No other patients are waiting."
+            if new_status == "Missing" else
+            "Service completed. The next patient has been called."
+            if new_status == "Complete" and next_patient else
+            "Service completed. No other patients are waiting."
             if new_status == "Complete" else "Queue status updated."
         )
-        return jsonify({"ticket": _staff_safe_ticket(ticket), "message": message, "notification": notification})
+        return jsonify({"ticket": _staff_safe_ticket(ticket), "message": message,
+                        "notification": notification,
+                        "next_patient": next_patient})
     except Exception:
         current_app.logger.exception("Staff ticket status update failed")
         return jsonify({"error": "The status could not be updated."}), 503
