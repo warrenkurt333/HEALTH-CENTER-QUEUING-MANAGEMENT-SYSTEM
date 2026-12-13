@@ -329,7 +329,7 @@ def test_registration_requires_supabase_configuration():
 
 
 def test_registration_accepts_email_only(client):
-    response = client.post("/api/check-ins", json=valid_patient(channel="", contact="", email="alex@example.com"))
+    response = client.post("/api/check-ins", json=valid_patient(channel="", contact="", email="alex@gmail.com"))
     assert response.status_code == 201
 
 
@@ -341,13 +341,12 @@ def test_registration_rejects_contact_method_not_selected(client):
     assert response.status_code == 400
 
 
-def test_registration_requires_gmail_for_email_channel(client):
+def test_registration_rejects_non_gmail_address_for_gmail_channel(client):
     response = client.post(
         "/api/check-ins",
         json=valid_patient(channel="Email", email="alex@example.com", mobileNumber=""),
     )
-    assert response.status_code == 201
-    assert response.get_json()["ticket"]["notification_channel"] == "Email"
+    assert response.status_code == 400
 
 
 def test_registration_rejects_missing_contact_methods(client):
