@@ -7,14 +7,24 @@ let selectedTicket = "";
 let queue = [];
 let completed = 0;
 let queueMetrics = { waiting_count: 0, service_count: 0, completed_count: 0 };
+let staffAuthenticated = false;
 
 function showView(name) {
+  if (name === "staff") {
+    if (staffAuthenticated) { showView("staff-dashboard"); return; }
+    fetch("/api/staff/session", { cache: "no-store" })
+      .then(response => response.json())
+      .then(result => { staffAuthenticated = Boolean(result.authenticated); showView(staffAuthenticated ? "staff-dashboard" : "staff-login"); })
+      .catch(() => showView("staff-login"));
+    return;
+  }
+  const navName = name.startsWith("staff-") ? "staff" : name;
   views.forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
-  viewControls.forEach(button => button.classList.toggle("active", button.dataset.view === name));
+  viewControls.forEach(button => button.classList.toggle("active", button.dataset.view === navName));
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "display") refreshPublicQueue();
   if (name === "ticket") refreshPatientTicket();
-  if (name === "staff") refreshStaffQueue().catch(error => notify(error.message));
+  if (name === "staff-dashboard") refreshStaffQueue().catch(error => notify(error.message));
 }
 function notify(message) {
   toast.textContent = message;
@@ -249,7 +259,7 @@ async function refreshPublicQueue() {
 window.setInterval(() => {
   if (document.getElementById("view-display").classList.contains("active")) refreshPublicQueue();
   if (document.getElementById("view-ticket").classList.contains("active")) refreshPatientTicket();
-  if (document.getElementById("view-staff").classList.contains("active")) refreshStaffQueue().catch(() => {});
+  if (document.getElementById("view-staff-dashboard").classList.contains("active")) refreshStaffQueue().catch(() => {});
 }, 5000);
 
 function statusLabel(status) {
@@ -265,6 +275,7 @@ function staffHeaders(extra = {}) {
 async function staffRequest(path, options = {}) {
   const response = await fetch(path, { ...options, headers: staffHeaders(options.headers || {}) });
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) { staffAuthenticated = false; showView("staff-login"); }
   if (!response.ok) throw new Error(data.error || `Staff request failed (HTTP ${response.status}).`);
   return data;
 }
@@ -373,6 +384,55 @@ document.getElementById("staff-next").addEventListener("click", () => {
   const next = queue.find(ticket => ticket.status === "Waiting");
   if (!next) { notify("There are no patients waiting."); return; }
   selectTicket(next.ticket_number);
+});
+
+const staffLoginForm = document.getElementById("staff-login-form");
+staffLoginForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const usernameInput = document.getElementById("staff-username");
+  const passwordInput = document.getElementById("staff-password");
+  const error = document.getElementById("staff-login-error");
+  const submit = document.getElementById("staff-login-submit");
+  error.textContent = "";
+  submit.disabled = true;
+  submit.textContent = "Signing in…";
+  try {
+    const response = await fetch("/api/staff/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: usernameInput.value.trim(), password: passwordInput.value })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Unable to sign in. Please try again.");
+    staffAuthenticated = true;
+    passwordInput.value = "";
+    showView("staff-dashboard");
+  } catch (loginError) {
+    error.textContent = loginError.message;
+  } finally {
+    submit.disabled = false;
+    submit.innerHTML = 'Log in to Staff Dashboard <span>→</span>';
+  }
+});
+
+document.getElementById("toggle-staff-password").addEventListener("click", event => {
+  const password = document.getElementById("staff-password");
+  const visible = password.type === "password";
+  password.type = visible ? "text" : "password";
+  event.currentTarget.textContent = visible ? "Hide" : "Show";
+  event.currentTarget.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+  event.currentTarget.setAttribute("aria-pressed", String(visible));
+});
+
+document.getElementById("staff-logout").addEventListener("click", async () => {
+  try {
+    await fetch("/api/staff/logout", { method: "POST" });
+  } finally {
+    staffAuthenticated = false;
+    selectedTicket = "";
+    queue = [];
+    showView("kiosk");
+    notify("You have been logged out.");
+  }
 });
 
 const pageParams = new URLSearchParams(window.location.search);
