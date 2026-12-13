@@ -116,10 +116,29 @@
       <footer class="display-footer"><span>Health Center / Walk-in care</span><span id="display-updated">Auto-refreshes every 5 seconds</span></footer>
     </section>
 
-    <section class="screen staff-screen" id="view-staff" aria-labelledby="staff-title">
+    <section class="screen staff-login-screen" id="view-staff-login" aria-labelledby="staff-login-title">
+      <header class="topbar staff-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button></nav></header>
+      <div class="staff-login-content">
+        <div class="staff-login-card">
+          <div class="staff-login-icon" aria-hidden="true">✚</div>
+          <div class="eyebrow">STAFF PORTAL</div>
+          <h1 id="staff-login-title">Welcome back</h1>
+          <p class="intro">Sign in to securely manage the health center queue.</p>
+          <form id="staff-login-form" novalidate>
+            <label class="field"><span>Username</span><input id="staff-username" name="username" type="text" autocomplete="username" placeholder="Enter your username" maxlength="80" required></label>
+            <label class="field"><span>Password</span><div class="password-input-wrap"><input id="staff-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" maxlength="200" required><button class="password-toggle" id="toggle-staff-password" type="button" aria-label="Show password" aria-pressed="false">Show</button></div></label>
+            <p class="staff-login-error" id="staff-login-error" role="alert" aria-live="polite"></p>
+            <button class="button button-primary staff-login-submit" id="staff-login-submit" type="submit">Log in to Staff Dashboard <span>→</span></button>
+          </form>
+          <p class="staff-login-footnote">Authorized staff only. Your session expires after 8 hours.</p>
+        </div>
+      </div>
+      <footer class="footer">Health Center / Staff access</footer>
+    </section>
+
+    <section class="screen staff-screen" id="view-staff-dashboard" aria-labelledby="staff-title">
       <header class="topbar staff-topbar"><a class="brand" href="#" data-home><span class="brand-mark">+</span><span>Health Center</span></a><nav class="header-nav" aria-label="Main navigation"><button class="switch header-nav-button" type="button" data-view="kiosk">Patient</button><button class="switch header-nav-button" type="button" data-view="staff">Staff</button></nav></header>
-      <div class="staff-content"><nav class="admin-tabs" aria-label="Administrator dashboard sections"><button class="admin-tab active" type="button" data-view="staff">WALK-IN CARE</button><button class="admin-tab" type="button" data-view="display">WAITING-ROOM DISPLAY</button></nav><div class="staff-heading"><div><h1 id="staff-title">Walk-in queue</h1><p>Priority score first, FIFO when scores are equal.</p></div><span class="live-status"><i></i> Staff console</span></div>
-        <p class="staff-hint">Development preview: staff tools are temporarily available without a sign-in step.</p>
+      <div class="staff-content"><nav class="admin-tabs" aria-label="Administrator dashboard sections"><button class="admin-tab active" type="button" data-view="staff">WALK-IN CARE</button><button class="admin-tab" type="button" data-view="display">WAITING-ROOM DISPLAY</button></nav><div class="staff-heading"><div><h1 id="staff-title">Walk-in queue</h1><p>Priority score first, FIFO when scores are equal.</p></div><div class="staff-heading-actions"><span class="live-status"><i></i> Staff console</span><button class="button button-quiet staff-logout" id="staff-logout" type="button">Log out</button></div></div>
         <div class="staff-search"><label for="staff-search-id">Search Queue ID</label><div class="staff-auth-row"><input id="staff-search-id" placeholder="Example: C-001"><button class="button button-quiet" id="staff-search" type="button">Search</button></div><p id="staff-search-result" role="status"></p></div>
         <div class="metrics"><div class="metric"><strong id="waiting-total">0</strong><span>Waiting</span></div><div class="metric"><strong id="service-total">0</strong><span>In service</span></div><div class="metric"><strong id="completed-total">0</strong><span>Completed today</span></div></div>
         <div class="staff-layout"><div class="queue-panel"><div class="panel-heading"><strong>Priority queue and patient records</strong><span>Highest score first · FIFO ties</span></div><div class="queue-head"><span>Queue ID</span><span>Priority</span><span>Status</span></div><div id="queue-rows"><p class="queue-empty">Loading today’s queue…</p></div></div>
