@@ -201,6 +201,7 @@ function updatePatientTicketView(ticket) {
   else if (status === "In service") note.textContent = "Your visit is now in progress.";
   else if (status === "Complete" || status === "Completed") note.textContent = "Your visit is marked complete. Thank you.";
   else if (status === "Missing") note.textContent = "Please approach the health center staff for assistance.";
+  else if (status === "Queue closed") note.textContent = "The queue cycle is closed. Your ticket record has been archived.";
   else if (ahead <= 2) note.textContent = "You are almost next. Please stay near the designated waiting area.";
   else note.textContent = "Your queue position updates automatically while this page is open.";
 
