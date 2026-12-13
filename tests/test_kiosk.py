@@ -68,7 +68,7 @@ class FakeSupabase:
         cycle = self.queue_control["cycle_number"]
         number = sum(1 for row in self.rows if row.get("queue_cycle", 1) == cycle) + 1
         row = {
-            "id": number,
+            "id": len(self.rows) + 1,
             "ticket_number": f"C-{number:03d}",
             "queue_date": params["p_queue_date"],
             "queue_cycle": cycle,
