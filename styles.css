@@ -239,3 +239,19 @@ main,.prototype-bar{min-width:0}
   .now-serving>strong{font-size:clamp(64px,18vw,104px);letter-spacing:-3px}
   .display-footer{padding:0 20px;font-size:10px;gap:12px}
 }
+
+
+/* Header navigation buttons matching the patient/admin reference layout */
+.header-nav{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-shrink:0}
+.header-nav-button{min-height:42px;padding:10px 18px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--green);font:600 13px Inter,sans-serif}
+.header-nav-button[data-view="staff"]{background:var(--green);border-color:var(--green);color:#fff}
+.header-nav-button:hover{background:var(--mint);border-color:#9dbdaf;color:var(--green)}
+.header-nav-button[data-view="staff"]:hover{background:#07543d;color:#fff}
+@media(max-width:600px){
+  .topbar{flex-wrap:wrap}
+  .header-nav{gap:6px}
+  .header-nav-button{min-height:38px;padding:8px 10px;font-size:11px}
+}
+@media(max-width:380px){
+  .header-nav{width:100%;justify-content:flex-end}
+}
