@@ -69,6 +69,61 @@ on conflict (id) do nothing;
 alter table public.queue_control enable row level security;
 grant select, update on public.queue_control to service_role;
 
+create or replace function public.close_queue_cycle(p_queue_date date, p_closed_at timestamptz)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+    v_cycle integer;
+    v_open boolean;
+begin
+    select cycle_number, is_open into v_cycle, v_open
+      from public.queue_control where id = true for update;
+    if not coalesce(v_open, false) then
+        raise exception 'Queue is already closed';
+    end if;
+    update public.check_ins
+       set archived_at = p_closed_at
+     where queue_date = p_queue_date
+       and queue_cycle = v_cycle
+       and archived_at is null;
+    update public.queue_control
+       set is_open = false, updated_at = now()
+     where id = true;
+    return jsonb_build_object('queue_open', false, 'cycle_number', v_cycle);
+end;
+$;
+
+create or replace function public.open_queue_cycle()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+    v_cycle integer;
+    v_open boolean;
+begin
+    select cycle_number, is_open into v_cycle, v_open
+      from public.queue_control where id = true for update;
+    if coalesce(v_open, false) then
+        raise exception 'Queue is already open';
+    end if;
+    v_cycle := coalesce(v_cycle, 0) + 1;
+    update public.queue_control
+       set is_open = true, cycle_number = v_cycle, updated_at = now()
+     where id = true;
+    return jsonb_build_object('queue_open', true, 'cycle_number', v_cycle);
+end;
+$;
+
+revoke all on function public.close_queue_cycle(date, timestamptz) from public, anon, authenticated;
+revoke all on function public.open_queue_cycle() from public, anon, authenticated;
+grant execute on function public.close_queue_cycle(date, timestamptz) to service_role;
+grant execute on function public.open_queue_cycle() to service_role;
+
 create unique index if not exists check_ins_ticket_token_hash_unique
     on public.check_ins (ticket_token_hash)
     where ticket_token_hash is not null;
