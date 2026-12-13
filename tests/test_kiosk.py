@@ -39,7 +39,7 @@ class FakeQuery:
         rows = self.rows
         for op, key, value in self.filters:
             if op == "eq":
-                rows = [row for row in rows if row.get(key) == value]
+                rows = [row for row in rows if row.get(key, 1 if key == "queue_cycle" else None) == value]
             else:
                 rows = [row for row in rows if row.get(key, 0) < value]
         if self.update_values is not None:
@@ -51,14 +51,27 @@ class FakeQuery:
 class FakeSupabase:
     def __init__(self):
         self.rows = []
+        self.queue_control = {"id": True, "is_open": True, "cycle_number": 1}
 
     def rpc(self, name, params):
+        if name == "close_queue_cycle":
+            for row in self.rows:
+                if row.get("queue_cycle", 1) == self.queue_control["cycle_number"]:
+                    row["archived_at"] = params["p_closed_at"]
+            self.queue_control["is_open"] = False
+            return type("Rpc", (), {"execute": lambda inner: FakeResponse({"queue_open": False})})()
+        if name == "open_queue_cycle":
+            self.queue_control["cycle_number"] += 1
+            self.queue_control["is_open"] = True
+            return type("Rpc", (), {"execute": lambda inner: FakeResponse({"queue_open": True, "cycle_number": self.queue_control["cycle_number"]})})()
         assert name == "register_patient"
-        number = len(self.rows) + 1
+        cycle = self.queue_control["cycle_number"]
+        number = sum(1 for row in self.rows if row.get("queue_cycle", 1) == cycle) + 1
         row = {
             "id": number,
             "ticket_number": f"C-{number:03d}",
             "queue_date": params["p_queue_date"],
+            "queue_cycle": cycle,
             "first_name": params["p_first_name"],
             "middle_name": params["p_middle_name"],
             "last_name": params["p_last_name"],
@@ -80,8 +93,8 @@ class FakeSupabase:
                 })
         return Rpc()
 
-    def table(self, _name):
-        return FakeQuery(self.rows)
+    def table(self, name):
+        return FakeQuery([self.queue_control] if name == "queue_control" else self.rows)
 
 
 @pytest.fixture()
@@ -336,6 +349,44 @@ def test_staff_bst_search_status_update_and_undo(client, supabase):
     restored = client.post("/api/staff/undo")
     assert restored.status_code == 200
     assert supabase.rows[0]["status"] == "Waiting"
+
+
+
+def test_staff_can_close_and_reopen_queue_with_new_ticket_cycle(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    first = client.post("/api/check-ins", json=valid_patient()).get_json()
+    assert first["ticket"]["ticket_number"] == "C-001"
+
+    closed = client.post("/api/staff/queue/close")
+    assert closed.status_code == 200
+    assert supabase.queue_control["is_open"] is False
+    assert supabase.rows[0]["archived_at"]
+
+    blocked = client.post("/api/check-ins", json=valid_patient(firstName="Taylor"))
+    assert blocked.status_code == 409
+
+    opened = client.post("/api/staff/queue/open")
+    assert opened.status_code == 200
+    assert supabase.queue_control["cycle_number"] == 2
+    second = client.post("/api/check-ins", json=valid_patient(firstName="Taylor")).get_json()
+    assert second["ticket"]["ticket_number"] == "C-001"
+    assert supabase.rows[0]["first_name"] == "Alex"
+    assert supabase.rows[1]["first_name"] == "Taylor"
+
+
+def test_staff_patient_details_endpoint_returns_submitted_fields_only_to_staff(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    created = client.post("/api/check-ins", json=valid_patient()).get_json()
+    number = created["ticket"]["ticket_number"]
+    supabase.rows[0].update({
+        "sex": "Female", "date_of_birth": "1998-04-12", "is_senior": False,
+        "is_pwd": False, "is_pregnant": False, "contact": "09171234567",
+        "email": None, "mobile_number": "09171234567",
+    })
+    response = client.get(f"/api/staff/tickets/{number}/details")
+    assert response.status_code == 200
+    assert response.get_json()["ticket"]["first_name"] == "Alex"
+    assert response.get_json()["ticket"]["reason_for_visit"] == "General consultation"
 
 
 def test_registration_requires_supabase_configuration():
