@@ -145,6 +145,7 @@ def get_staff_queue():
             "missing_count": sum(1 for row in records if row.get("status") == "Missing"),
             "queue_open": state["is_open"],
             "queue_cycle": state["cycle_number"],
+            "max_capacity": current_app.config["MAX_QUEUE_CAPACITY"],
         })
     except Exception:
         current_app.logger.exception("Staff queue retrieval failed")
