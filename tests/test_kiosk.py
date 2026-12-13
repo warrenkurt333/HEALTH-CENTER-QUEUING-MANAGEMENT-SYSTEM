@@ -343,6 +343,24 @@ def test_staff_login_rejects_invalid_credentials_and_accepts_valid_credentials(c
 
 
 
+def test_staff_queue_includes_active_records_from_older_cycle_number(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    from backend.utils.time_utils import clinic_now
+
+    queue_date = clinic_now("Asia/Manila").date().isoformat()
+    supabase.rows = [
+        {"id": 21, "ticket_number": "C-021", "queue_date": queue_date,
+         "queue_cycle": 0, "priority": "Regular Patient", "priority_score": 1,
+         "status": "Waiting", "checked_in_at": "2026-12-13T08:00:00+08:00"}
+    ]
+
+    response = client.get("/api/staff/queue")
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert [row["ticket_number"] for row in body["queue"]] == ["C-021"]
+
+
 def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
     client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     from backend.utils.time_utils import clinic_now
