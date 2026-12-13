@@ -361,6 +361,21 @@ def test_staff_queue_includes_active_records_from_older_cycle_number(client, sup
     assert [row["ticket_number"] for row in body["queue"]] == ["C-021"]
 
 
+def test_staff_queue_includes_non_archived_records_from_previous_dates(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    supabase.rows = [
+        {"id": 31, "ticket_number": "C-031", "queue_date": "2026-12-12",
+         "queue_cycle": 1, "priority": "Regular Patient", "priority_score": 1,
+         "status": "Waiting", "checked_in_at": "2026-12-12T08:00:00+08:00",
+         "archived_at": None}
+    ]
+
+    response = client.get("/api/staff/queue")
+
+    assert response.status_code == 200
+    assert [row["ticket_number"] for row in response.get_json()["queue"]] == ["C-031"]
+
+
 def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
     client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     from backend.utils.time_utils import clinic_now
