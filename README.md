@@ -162,3 +162,12 @@ The Staff button opens a dedicated username-and-password sign-in screen. The sta
 - `STAFF_PASSWORD`: a strong staff login password.
 
 Keep these values private and do not commit them to GitHub. Staff sessions expire after 8 hours; the login cookie is HTTP-only and uses SameSite=Lax. This is a single shared staff account for the current implementation; use individual accounts and stronger operational controls before real clinic deployment.
+
+
+## Queue opening, closing, and patient details
+
+The staff dashboard includes Open Queue and Close Queue controls. Closing the queue archives the current cycle by setting `archived_at`; it does not permanently erase patient or health information. Archived records are removed from the active staff/public queue. Opening a new cycle increments the cycle number, and the next ticket starts again at `C-001`. Ticket numbers are unique within each date and queue cycle.
+
+Staff can open the selected ticket's Patient details panel to review the submitted registration fields. This endpoint requires an authenticated staff session and is never used by the public waiting-room display.
+
+**Required database update:** after deploying this change, open Supabase Dashboard -> SQL Editor and run the complete updated `supabase/schema.sql`. It creates the queue-control table, adds queue-cycle/archive fields, and installs atomic open/close/registration functions. Registration will be unavailable until this SQL update has completed successfully. Use fictional patient data for feature testing and follow the clinic's approved retention policy for archived records.
