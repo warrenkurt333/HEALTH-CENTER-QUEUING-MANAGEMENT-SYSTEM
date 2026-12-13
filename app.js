@@ -365,9 +365,9 @@ function renderQueue() {
   document.getElementById("waiting-total").textContent = queueMetrics.waiting_count;
   document.getElementById("service-total").textContent = queueMetrics.service_count;
   document.getElementById("completed-total").textContent = queueMetrics.completed_count;
-  const statusLabel = document.getElementById("queue-live-status");
-  statusLabel.classList.toggle("queue-closed", !queueOpen);
-  statusLabel.innerHTML = queueOpen ? "<i></i> Queue open" : "<i></i> Queue closed";
+  const queueLiveStatus = document.getElementById("queue-live-status");
+  queueLiveStatus.classList.toggle("queue-closed", !queueOpen);
+  queueLiveStatus.innerHTML = queueOpen ? "<i></i> Queue open" : "<i></i> Queue closed";
   document.getElementById("queue-open").hidden = queueOpen;
   document.getElementById("queue-close").hidden = !queueOpen;
 }
