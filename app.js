@@ -395,7 +395,17 @@ async function refreshStaffQueue() {
   completed = result.completed_count || 0;
   if (!queue.some(ticket => ticket.ticket_number === selectedTicket)) selectedTicket = "";
   renderQueue();
-  if (selectedTicket) selectTicket(selectedTicket);
+  if (selectedTicket) {
+    selectTicket(selectedTicket);
+  } else {
+    document.getElementById("staff-complete").disabled = true;
+    document.getElementById("staff-missing").disabled = true;
+    document.getElementById("staff-ticket-details").disabled = true;
+    document.getElementById("selected-number").textContent = "—";
+    document.getElementById("selected-time").textContent = "Choose a queue record";
+    document.getElementById("selected-status").textContent = "Not selected";
+    document.getElementById("selected-priority").textContent = "Priority score: —";
+  }
 }
 document.getElementById("staff-search").addEventListener("click", async () => {
   const id = document.getElementById("staff-search-id").value.trim().toUpperCase();
@@ -481,6 +491,7 @@ document.getElementById("queue-close").addEventListener("click", async () => {
   try {
     const result = await staffRequest("/api/staff/queue/close", { method: "POST" });
     selectedTicket = "";
+    document.getElementById("patient-details-modal").hidden = true;
     await refreshStaffQueue();
     notify(result.message || "Queue closed.");
   } catch (error) { notify(error.message); }
