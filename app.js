@@ -27,6 +27,26 @@ document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("
 document.getElementById("start-checkin").addEventListener("click", () => showView("form"));
 document.getElementById("scan-checkin").addEventListener("click", () => notify("Scan the clinic QR code with your phone camera. It opens this registration form."));
 document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showView("kiosk")));
+const channelInputs = [...document.querySelectorAll('input[name="notificationChannel"]')];
+const emailField = document.getElementById("email-field");
+const mobileField = document.getElementById("mobile-field");
+const emailInput = document.getElementById("email");
+const mobileInput = document.getElementById("mobile-number");
+function updateDeliveryChoice() {
+  const channel = channelInputs.find(input => input.checked)?.value || "SMS";
+  const useEmail = channel === "Email";
+  emailField.hidden = !useEmail;
+  mobileField.hidden = useEmail;
+  emailInput.disabled = !useEmail;
+  emailInput.required = useEmail;
+  mobileInput.disabled = useEmail;
+  mobileInput.required = !useEmail;
+  if (useEmail) mobileInput.value = "";
+  else emailInput.value = "";
+}
+channelInputs.forEach(input => input.addEventListener("change", updateDeliveryChoice));
+updateDeliveryChoice();
+
 
 const birthDateInput = document.getElementById("date-of-birth");
 const seniorStatus = document.getElementById("senior-status");
@@ -60,8 +80,9 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
   const last = document.getElementById("last-name").value.trim();
   const sex = document.getElementById("sex").value;
   const dateOfBirth = birthDateInput.value;
-  const email = document.getElementById("email").value.trim();
-  const mobileNumber = document.getElementById("mobile-number").value.trim();
+  const channel = channelInputs.find(input => input.checked)?.value || "SMS";
+  const email = channel === "Email" ? emailInput.value.trim() : "";
+  const mobileNumber = channel === "SMS" ? mobileInput.value.trim() : "";
   const isPwd = document.getElementById("is-pwd").checked;
   const isPregnant = document.getElementById("is-pregnant").checked;
   const reasonForVisit = document.getElementById("reason-for-visit").value;
@@ -89,6 +110,7 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
         isPwd,
         isPregnant,
         reasonForVisit,
+        channel,
         email,
         mobileNumber
       })
@@ -121,8 +143,14 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
     document.getElementById("mobile-ahead").textContent = ticket.patients_ahead;
     const delivery = ticket.delivery || {};
     const deliverySummary = [delivery.email === "sent" ? "email sent" : delivery.email === "failed" ? "email failed" : delivery.email === "not_configured" ? "email not configured" : "", delivery.sms === "sent" ? "SMS sent" : delivery.sms === "failed" ? "SMS failed" : delivery.sms === "not_configured" ? "SMS not configured" : ""].filter(Boolean).join(" · ");
-    document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. ${deliverySummary || "Use the private ticket link from this kiosk session."}`;
-    document.getElementById("ticket-channel").textContent = [delivery.email === "sent" ? "Email sent" : "", delivery.sms === "sent" ? "SMS sent" : ""].filter(Boolean).join(" · ") || "Notification delivery pending configuration";
+    const selectedDelivery = channel === "Email" ? delivery.email : delivery.sms;
+    const deliveryText = selectedDelivery === "sent"
+      ? (channel === "Email" ? "Private My Ticket link sent to your Gmail." : "Private My Ticket link sent by SMS.")
+      : selectedDelivery === "not_configured"
+        ? (channel === "Email" ? "Gmail delivery is not configured. Please contact reception." : "SMS delivery is not configured. Please contact reception.")
+        : "Ticket created, but delivery failed. Please contact reception.";
+    document.getElementById("delivery-message").textContent = `Priority: ${ticket.priority}. ${deliveryText}`;
+    document.getElementById("ticket-channel").textContent = selectedDelivery === "sent" ? (channel === "Email" ? "My Ticket sent to Gmail" : "My Ticket sent by SMS") : "Delivery needs assistance from reception";
     showView("issued");
   } catch (requestError) {
     error.textContent = requestError.message || "Unable to connect to the check-in service. Please try again or visit reception.";
