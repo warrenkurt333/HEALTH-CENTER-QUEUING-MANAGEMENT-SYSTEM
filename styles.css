@@ -335,3 +335,26 @@ main,.prototype-bar{min-width:0}
 .patient-detail-item strong{display:block;color:var(--ink);font-size:13px;overflow-wrap:anywhere}
 #queue-live-status.queue-closed{color:#a13b32}
 @media(max-width:620px){.staff-heading-actions{justify-content:flex-start}.patient-details-modal{padding:17px}.patient-details-grid{grid-template-columns:1fr}.patient-details-modal-head{align-items:flex-start}}
+
+
+/* Visible return navigation on the waiting-room display */
+.display-back-button{
+  min-height:42px;
+  padding:10px 15px;
+  border:1px solid rgba(255,255,255,.38);
+  border-radius:9px;
+  background:#fff;
+  color:#174b3d;
+  font:700 12px Inter,sans-serif;
+  white-space:nowrap;
+  cursor:pointer;
+  flex:0 0 auto;
+}
+.display-back-button:hover{background:#eaf3ed;border-color:#b7d1c3}
+@media(max-width:760px){
+  .display-back-button{order:2;margin-left:auto;min-height:42px;padding:9px 12px}
+  .display-topbar .live-pill{order:4}
+}
+@media(max-width:420px){
+  .display-back-button{font-size:11px;padding:8px 10px}
+}
