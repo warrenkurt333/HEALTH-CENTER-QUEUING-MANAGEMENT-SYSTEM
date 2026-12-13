@@ -151,3 +151,14 @@ The backend exchanges the refresh token for a short-lived access token and submi
 6. Test missing or incorrect OAuth settings; the UI must report that delivery is not configured or failed rather than claiming an email was sent.
 
 Automated tests mock Google's HTTPS endpoints. They do not contact Google or prove live delivery.
+
+
+## Staff dashboard sign-in
+
+The Staff button opens a dedicated username-and-password sign-in screen. The staff queue, ticket search, status update, and undo API endpoints require an authenticated server-side session. Configure these Render environment variables before enabling staff access:
+
+- `FLASK_SECRET_KEY`: a long, random secret used to sign the session cookie.
+- `STAFF_USERNAME`: the staff login username.
+- `STAFF_PASSWORD`: a strong staff login password.
+
+Keep these values private and do not commit them to GitHub. Staff sessions expire after 8 hours; the login cookie is HTTP-only and uses SameSite=Lax. This is a single shared staff account for the current implementation; use individual accounts and stronger operational controls before real clinic deployment.
