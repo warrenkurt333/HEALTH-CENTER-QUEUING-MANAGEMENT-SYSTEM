@@ -8,6 +8,8 @@ let queue = [];
 let completed = 0;
 let queueMetrics = { waiting_count: 0, service_count: 0, completed_count: 0 };
 let staffAuthenticated = false;
+let queueOpen = true;
+let queueCycle = 1;
 
 function showView(name) {
   if (name === "staff") {
@@ -274,6 +276,17 @@ async function refreshPublicQueue() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Queue update unavailable.");
     const nowServing = result.now_serving && result.now_serving.length ? result.now_serving[0] : null;
+    if (result.queue_open === false) {
+      document.getElementById("display-current").textContent = "CLOSED";
+      const closedList = document.getElementById("display-up-next");
+      closedList.innerHTML = "";
+      const closedMessage = document.createElement("p");
+      closedMessage.className = "display-empty";
+      closedMessage.textContent = "The health center queue is currently closed.";
+      closedList.appendChild(closedMessage);
+      document.getElementById("display-updated").textContent = "Queue closed";
+      return;
+    }
     document.getElementById("display-current").textContent = nowServing ? nowServing.ticket_number : "—";
     const list = document.getElementById("display-up-next");
     list.innerHTML = "";
@@ -350,6 +363,11 @@ function renderQueue() {
   document.getElementById("waiting-total").textContent = queueMetrics.waiting_count;
   document.getElementById("service-total").textContent = queueMetrics.service_count;
   document.getElementById("completed-total").textContent = queueMetrics.completed_count;
+  const statusLabel = document.getElementById("queue-live-status");
+  statusLabel.classList.toggle("queue-closed", !queueOpen);
+  statusLabel.innerHTML = queueOpen ? "<i></i> Queue open" : "<i></i> Queue closed";
+  document.getElementById("queue-open").hidden = queueOpen;
+  document.getElementById("queue-close").hidden = !queueOpen;
 }
 function selectTicket(number) {
   selectedTicket = number;
@@ -362,13 +380,16 @@ function selectTicket(number) {
   status.textContent = statusLabel(ticket.status);
   status.className = `pill ${statusClass(ticket.status)}`;
   document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
-  document.getElementById("staff-complete").disabled = !["Called", "In service"].includes(ticket.status);
-  document.getElementById("staff-missing").disabled = ticket.status !== "Called";
+  document.getElementById("staff-complete").disabled = !queueOpen || !["Called", "In service"].includes(ticket.status);
+  document.getElementById("staff-missing").disabled = !queueOpen || ticket.status !== "Called";
+  document.getElementById("staff-ticket-details").disabled = !queueOpen;
   renderQueue();
 }
 async function refreshStaffQueue() {
   const result = await staffRequest("/api/staff/queue");
   queue = result.queue || [];
+  queueOpen = result.queue_open !== false;
+  queueCycle = Number(result.queue_cycle || 1);
   queueMetrics = result;
   completed = result.completed_count || 0;
   if (!queue.some(ticket => ticket.ticket_number === selectedTicket)) selectedTicket = "";
@@ -390,8 +411,9 @@ document.getElementById("staff-search").addEventListener("click", async () => {
       document.getElementById("selected-time").textContent = `Checked in at ${new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
       document.getElementById("selected-status").textContent = statusLabel(ticket.status);
       document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
-      document.getElementById("staff-complete").disabled = !["Called", "In service"].includes(ticket.status);
-      document.getElementById("staff-missing").disabled = ticket.status !== "Called";
+      document.getElementById("staff-complete").disabled = !queueOpen || !["Called", "In service"].includes(ticket.status);
+      document.getElementById("staff-missing").disabled = !queueOpen || ticket.status !== "Called";
+      document.getElementById("staff-ticket-details").disabled = !queueOpen;
     }
   } catch (error) { output.textContent = error.message; }
 });
@@ -408,6 +430,70 @@ async function applyStaffQueueAction(status) {
     } else { notify(result.message || "Queue action saved."); }
   } catch (error) { notify(error.message); }
 }
+
+document.getElementById("staff-ticket-details").addEventListener("click", async () => {
+  if (!selectedTicket || !queueOpen) return;
+  try {
+    const result = await staffRequest("/api/staff/tickets/" + encodeURIComponent(selectedTicket) + "/details");
+    const ticket = result.ticket || {};
+    const labels = [
+      ["Patient name", [ticket.first_name, ticket.middle_name, ticket.last_name].filter(Boolean).join(" ")],
+      ["Sex", ticket.sex],
+      ["Date of birth", ticket.date_of_birth],
+      ["Senior citizen", ticket.is_senior ? "Yes" : "No"],
+      ["PWD", ticket.is_pwd ? "Yes" : "No"],
+      ["Pregnant", ticket.is_pregnant ? "Yes" : "No"],
+      ["Reason for visit", ticket.reason_for_visit],
+      ["Priority", ticket.priority],
+      ["Priority score", ticket.priority_score],
+      ["Contact number", ticket.contact || ticket.mobile_number],
+      ["Gmail address", ticket.email],
+      ["Delivery method", ticket.notification_channel],
+      ["Queue entry time", ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString() : ""],
+      ["Ticket status", statusLabel(ticket.status)]
+    ];
+    const content = document.getElementById("patient-details-content");
+    content.innerHTML = "";
+    labels.forEach(([label, value]) => {
+      const item = document.createElement("div");
+      item.className = "patient-detail-item";
+      const title = document.createElement("span");
+      title.textContent = label;
+      const detail = document.createElement("strong");
+      detail.textContent = value === null || value === undefined || value === "" ? "Not provided" : String(value);
+      item.append(title, detail);
+      content.appendChild(item);
+    });
+    document.getElementById("patient-details-modal").hidden = false;
+  } catch (error) {
+    notify(error.message);
+  }
+});
+document.getElementById("close-patient-details").addEventListener("click", () => {
+  document.getElementById("patient-details-modal").hidden = true;
+});
+document.getElementById("patient-details-modal").addEventListener("click", event => {
+  if (event.target.id === "patient-details-modal") event.currentTarget.hidden = true;
+});
+document.getElementById("queue-close").addEventListener("click", async () => {
+  if (!queueOpen || !window.confirm("Close this queue? Current tickets will be archived and the active queue will be cleared.")) return;
+  try {
+    const result = await staffRequest("/api/staff/queue/close", { method: "POST" });
+    selectedTicket = "";
+    await refreshStaffQueue();
+    notify(result.message || "Queue closed.");
+  } catch (error) { notify(error.message); }
+});
+document.getElementById("queue-open").addEventListener("click", async () => {
+  if (queueOpen) return;
+  try {
+    const result = await staffRequest("/api/staff/queue/open", { method: "POST" });
+    selectedTicket = "";
+    await refreshStaffQueue();
+    notify(result.message || "Queue opened. New tickets start at C-001.");
+  } catch (error) { notify(error.message); }
+});
+
 document.getElementById("staff-complete").addEventListener("click", () => applyStaffQueueAction("Complete"));
 document.getElementById("staff-missing").addEventListener("click", () => applyStaffQueueAction("Missing"));
 document.getElementById("staff-undo").addEventListener("click", async () => {
