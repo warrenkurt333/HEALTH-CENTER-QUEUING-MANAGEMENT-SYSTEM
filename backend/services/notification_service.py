@@ -17,9 +17,25 @@ def _to_e164_ph(number):
     raise ValueError("Use a valid Philippine mobile number.")
 
 
-def _send_email(to_email, ticket_number, ticket_url, config):
-    required = ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM_EMAIL")
+def _send_smtp_message(message, config):
+    """Send through authenticated SMTP only after upgrading the connection to TLS."""
+    required = ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD")
     if not all(config.get(key) for key in required):
+        return False
+    if not config.get("SMTP_USE_TLS", True):
+        raise RuntimeError("SMTP TLS is required; refusing an unencrypted login.")
+
+    with smtplib.SMTP(config["SMTP_HOST"], config.get("SMTP_PORT", 587), timeout=15) as smtp:
+        smtp.ehlo()
+        smtp.starttls()
+        smtp.ehlo()
+        smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
+        smtp.send_message(message)
+    return True
+
+
+def _send_email(to_email, ticket_number, ticket_url, config):
+    if not config.get("SMTP_FROM_EMAIL"):
         return False
     message = EmailMessage()
     message["Subject"] = f"Your Health Center ticket {ticket_number}"
@@ -31,12 +47,7 @@ def _send_email(to_email, ticket_number, ticket_url, config):
         f"{ticket_url}\n\n"
         "Do not share this private link with anyone."
     )
-    with smtplib.SMTP(config["SMTP_HOST"], config.get("SMTP_PORT", 587), timeout=15) as smtp:
-        if config.get("SMTP_USE_TLS", True):
-            smtp.starttls()
-        smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
-        smtp.send_message(message)
-    return True
+    return _send_smtp_message(message, config)
 
 
 def _send_sms(number, ticket_number, ticket_url, config):
@@ -78,7 +89,6 @@ def send_ticket_notifications(email, mobile_number, ticket_number, ticket_url, c
     return result
 
 
-
 def send_call_notification(channel, email, mobile_number, ticket_number, config):
     """Notify the patient through the single channel selected at check-in."""
     if channel == "SMS" and mobile_number:
@@ -106,8 +116,7 @@ def send_call_notification(channel, email, mobile_number, ticket_number, config)
         except Exception:
             return "failed"
     if channel == "Email" and email:
-        required = ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_FROM_EMAIL")
-        if not all(config.get(key) for key in required):
+        if not config.get("SMTP_FROM_EMAIL"):
             return "not_configured"
         try:
             message = EmailMessage()
@@ -118,12 +127,7 @@ def send_call_notification(channel, email, mobile_number, ticket_number, config)
                 f"Your Health Center queue number {ticket_number} is now being called. "
                 "Please proceed to the designated area."
             )
-            with smtplib.SMTP(config["SMTP_HOST"], config.get("SMTP_PORT", 587), timeout=15) as smtp:
-                if config.get("SMTP_USE_TLS", True):
-                    smtp.starttls()
-                smtp.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
-                smtp.send_message(message)
-            return "sent"
+            return "sent" if _send_smtp_message(message, config) else "not_configured"
         except Exception:
             return "failed"
     return "not_available"
