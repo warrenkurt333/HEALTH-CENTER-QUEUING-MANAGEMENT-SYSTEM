@@ -148,11 +148,11 @@ update public.check_ins
    end;
 
 create index if not exists check_ins_queue_order_idx
-    on public.check_ins (queue_date, id);
+    on public.check_ins (queue_date, queue_cycle, id);
 
 drop index if exists public.check_ins_priority_idx;
 create index check_ins_priority_idx
-    on public.check_ins (queue_date, priority_score desc, id asc);
+    on public.check_ins (queue_date, queue_cycle, priority_score desc, id asc);
 
 alter table public.check_ins enable row level security;
 
@@ -233,6 +233,8 @@ begin
     select count(*)::integer into v_ahead
       from public.check_ins
      where queue_date = p_queue_date
+       and queue_cycle = v_cycle_number
+       and archived_at is null
        and status not in ('Complete', 'Missing')
        and priority_score >= v_priority_score;
 
