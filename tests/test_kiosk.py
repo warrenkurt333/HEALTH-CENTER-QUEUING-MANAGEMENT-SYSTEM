@@ -450,3 +450,57 @@ def test_gmail_smtp_refuses_to_login_without_tls(monkeypatch):
 
     assert result == {"email": "failed", "sms": "not_provided"}
     assert login_attempted is False
+
+def test_gmail_failure_is_logged_without_credentials_or_patient_data(monkeypatch, caplog):
+    import logging
+    from backend.services import notification_service
+
+    class FailingSMTP:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def ehlo(self):
+            pass
+
+        def starttls(self):
+            pass
+
+        def login(self, *_args):
+            raise notification_service.smtplib.SMTPAuthenticationError(
+                535, b"authentication rejected"
+            )
+
+    monkeypatch.setattr(notification_service.smtplib, "SMTP", FailingSMTP)
+    config = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": 587,
+        "SMTP_USERNAME": "clinic-secret@gmail.com",
+        "SMTP_PASSWORD": "never-log-this-app-password",
+        "SMTP_FROM_EMAIL": "clinic-secret@gmail.com",
+        "SMTP_USE_TLS": True,
+    }
+
+    with caplog.at_level(logging.WARNING, logger=notification_service.__name__):
+        result = notification_service.send_ticket_notifications(
+            email="patient-private@gmail.com",
+            mobile_number=None,
+            ticket_number="C-099",
+            ticket_url="https://clinic.example.test/#ticket=private-token",
+            config=config,
+        )
+
+    assert result == {"email": "failed", "sms": "not_provided"}
+    assert "Gmail ticket notification delivery failed" in caplog.text
+    assert "SMTPAuthenticationError" in caplog.text
+    assert "535" in caplog.text
+    assert "never-log-this-app-password" not in caplog.text
+    assert "clinic-secret@gmail.com" not in caplog.text
+    assert "patient-private@gmail.com" not in caplog.text
+    assert "private-token" not in caplog.text
+
