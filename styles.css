@@ -310,6 +310,7 @@ main,.prototype-bar{min-width:0}
 .staff-login-error{min-height:16px;margin:-5px 0 0;color:#a13b32;font-size:12px}
 .staff-login-submit{width:100%;min-height:48px}
 .staff-login-footnote{border-top:1px solid var(--line);padding-top:14px;margin:3px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
+.queue-capacity { color: var(--muted, #64748b); font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
 .staff-heading-actions{display:flex;align-items:center;gap:9px}
 .staff-logout{min-height:36px;padding:8px 12px;font-size:11px}
 @media(max-width:600px){.staff-login-content{padding:25px 14px}.staff-login-card{padding:25px 20px}.staff-heading-actions{width:100%;justify-content:space-between}}
