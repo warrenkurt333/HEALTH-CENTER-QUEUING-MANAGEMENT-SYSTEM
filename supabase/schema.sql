@@ -228,6 +228,11 @@ begin
       from public.check_ins
      where queue_date = p_queue_date and queue_cycle = v_cycle_number;
 
+    -- Enforce the cycle limit inside the transaction to prevent concurrent overbooking.
+    if v_count >= 200 then
+        raise exception 'QUEUE_CAPACITY_REACHED';
+    end if;
+
     v_ticket_number := 'C-' || lpad((v_count + 1)::text, 3, '0');
 
     select count(*)::integer into v_ahead
