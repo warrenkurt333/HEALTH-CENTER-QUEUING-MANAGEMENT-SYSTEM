@@ -274,7 +274,7 @@ def update_staff_ticket_status(ticket_number):
             "Called": {"In service", "Complete", "Missing"},
             "In service": {"Complete", "Missing"},
             "Complete": set(),
-            "Missing": set(),
+            "Missing": {"Complete"},
         }
         if new_status != old_status and new_status not in valid_transitions.get(old_status, set()):
             return jsonify({"error": f"Cannot change a {old_status} ticket to {new_status}."}), 409
