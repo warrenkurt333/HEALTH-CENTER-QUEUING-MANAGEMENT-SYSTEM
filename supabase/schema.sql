@@ -165,11 +165,11 @@ update public.check_ins
    end;
 
 create index if not exists check_ins_queue_order_idx
-    on public.check_ins (queue_date, queue_cycle, id);
+    on public.check_ins (queue_cycle, priority_score desc, id asc);
 
 drop index if exists public.check_ins_priority_idx;
 create index check_ins_priority_idx
-    on public.check_ins (queue_date, queue_cycle, priority_score desc, id asc);
+    on public.check_ins (queue_cycle, priority_score desc, id asc);
 
 alter table public.check_ins enable row level security;
 
@@ -243,7 +243,7 @@ begin
 
     select count(*)::integer into v_count
       from public.check_ins
-     where queue_date = p_queue_date and queue_cycle = v_cycle_number;
+     where queue_cycle = v_cycle_number;
 
     -- Enforce the cycle limit inside the transaction to prevent concurrent overbooking.
     if v_count >= 200 then
@@ -254,8 +254,7 @@ begin
 
     select count(*)::integer into v_ahead
       from public.check_ins
-     where queue_date = p_queue_date
-       and queue_cycle = v_cycle_number
+     where queue_cycle = v_cycle_number
        and archived_at is null
        and status not in ('Complete', 'Missing')
        and priority_score >= v_priority_score;
