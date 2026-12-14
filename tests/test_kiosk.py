@@ -674,3 +674,49 @@ def test_gmail_api_call_notification_uses_gmail_api(monkeypatch):
     )
     assert result == "sent"
     assert requests[-1].full_url.endswith("/users/me/messages/send")
+
+
+
+def test_private_ticket_remains_available_after_midnight_within_same_cycle(client, supabase):
+    import hashlib
+
+    token = "test-private-ticket-token-123456789012345"
+    supabase.rows = [{
+        "id": 41, "ticket_number": "C-001", "queue_date": "2026-12-14",
+        "queue_cycle": 1, "ticket_token_hash": hashlib.sha256(token.encode()).hexdigest(),
+        "first_name": "Alex", "middle_name": "Santos", "last_name": "Reyes",
+        "status": "Waiting", "priority_score": 1,
+        "checked_in_at": "2026-12-14T23:58:00+08:00",
+    }]
+
+    response = client.post("/api/tickets", json={"token": token})
+
+    assert response.status_code == 200
+    assert response.get_json()["ticket"]["ticket_number"] == "C-001"
+
+
+def test_public_queue_includes_previous_date_records_in_active_cycle(client, supabase):
+    supabase.rows = [{
+        "id": 42, "ticket_number": "C-001", "queue_date": "2026-12-14",
+        "queue_cycle": 1, "priority_score": 1, "status": "Waiting",
+        "checked_in_at": "2026-12-14T23:58:00+08:00",
+    }]
+
+    response = client.get("/api/public/queue")
+
+    assert response.status_code == 200
+    assert response.get_json()["up_next"][0]["ticket_number"] == "C-001"
+
+
+def test_staff_cannot_complete_a_ticket_that_has_not_been_called(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    created = client.post("/api/check-ins", json=valid_patient()).get_json()
+    number = created["ticket"]["ticket_number"]
+
+    response = client.patch(
+        f"/api/staff/tickets/{number}/status",
+        json={"status": "Complete"},
+    )
+
+    assert response.status_code == 409
+    assert supabase.rows[0]["status"] == "Waiting"
