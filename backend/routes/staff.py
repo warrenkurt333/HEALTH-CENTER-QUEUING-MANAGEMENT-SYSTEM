@@ -112,6 +112,7 @@ def _call_next_waiting(records):
         .update({"status": "Called"})
         .eq("id", next_ticket["id"])
         .eq("status", "Waiting")
+        .select("id")
         .execute()
     )
     if not updated.data:
@@ -285,6 +286,7 @@ def update_staff_ticket_status(ticket_number):
             .update({"status": new_status})
             .eq("id", ticket["id"])
             .eq("status", old_status)
+            .select("id")
             .execute()
         )
         if not status_update.data:
