@@ -54,8 +54,10 @@ alter table public.check_ins
     check (notification_channel in ('SMS', 'Email', 'Both'));
 
 alter table public.check_ins drop constraint if exists check_ins_daily_ticket_unique;
-create unique index if not exists check_ins_cycle_ticket_unique
-    on public.check_ins (queue_date, queue_cycle, ticket_number);
+drop index if exists public.check_ins_cycle_ticket_unique;
+drop index if exists public.check_ins_cycle_ticket_number_unique;
+create unique index check_ins_cycle_ticket_number_unique
+    on public.check_ins (queue_cycle, ticket_number);
 
 create table if not exists public.queue_control (
     id boolean primary key default true check (id = true),
