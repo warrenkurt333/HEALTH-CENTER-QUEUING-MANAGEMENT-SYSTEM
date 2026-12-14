@@ -142,6 +142,14 @@ def get_staff_queue():
             next(row for row in records if row["id"] == queued["id"])
             for queued in priority_queue.to_list()
         ]
+        # Keep Missing records visible in the staff list, but place them after
+        # patients who are still active in the service queue. They are never
+        # inserted into the priority queue or automatically called again.
+        missing_records = sorted(
+            (row for row in records if row.get("status") == "Missing"),
+            key=lambda row: int(row.get("id", 0)),
+        )
+        ordered_records.extend(missing_records)
         ordered_records = [_staff_safe_ticket(row) for row in ordered_records]
         return jsonify({
             "queue": ordered_records,
