@@ -16,7 +16,6 @@ def get_ticket():
     if len(token) < 40:
         return jsonify({"error": "A valid private ticket link is required."}), 404
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
 
     try:
         client = get_supabase_client()
@@ -24,7 +23,6 @@ def get_ticket():
             client.table("check_ins")
             .select("id,ticket_number,queue_cycle,archived_at,first_name,middle_name,last_name,status,checked_in_at,priority_score,priority")
             .eq("ticket_token_hash", token_hash)
-            .eq("queue_date", queue_date)
             .limit(1)
             .execute()
         )
@@ -35,7 +33,6 @@ def get_ticket():
         active_result = (
             client.table("check_ins")
             .select("id,priority_score,status,archived_at")
-            .eq("queue_date", queue_date)
             .eq("queue_cycle", int(ticket.get("queue_cycle", 1)))
             .execute()
         )
@@ -74,7 +71,6 @@ def get_ticket():
 @tickets_bp.get("/api/public/queue")
 def get_public_queue():
     """Return only queue IDs and statuses for public mobile/TV displays."""
-    queue_date = clinic_now(current_app.config["CLINIC_TIMEZONE"]).date().isoformat()
     try:
         client = get_supabase_client()
         state_result = client.table("queue_control").select("is_open,cycle_number").eq("id", True).limit(1).execute()
@@ -87,7 +83,6 @@ def get_public_queue():
             client
             .table("check_ins")
             .select("id,ticket_number,priority_score,status,checked_in_at,archived_at")
-            .eq("queue_date", queue_date)
             .eq("queue_cycle", int(state.get("cycle_number", 1)))
             .execute()
         )
