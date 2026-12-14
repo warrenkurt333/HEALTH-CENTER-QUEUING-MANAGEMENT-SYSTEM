@@ -56,6 +56,32 @@ alter table public.check_ins
 alter table public.check_ins drop constraint if exists check_ins_daily_ticket_unique;
 drop index if exists public.check_ins_cycle_ticket_unique;
 drop index if exists public.check_ins_cycle_ticket_number_unique;
+
+-- Repair duplicate IDs left by older versions that restarted numbering at midnight.
+with ranked as (
+    select id, queue_cycle, ticket_number,
+           row_number() over (
+               partition by queue_cycle, ticket_number order by id
+           ) as duplicate_rank,
+           max(substring(ticket_number from '[0-9]+')::integer) over (
+               partition by queue_cycle
+           ) as max_ticket
+      from public.check_ins
+), duplicates as (
+    select id,
+           'C-' || lpad((
+               max_ticket + row_number() over (
+                   partition by queue_cycle order by id
+               )
+           )::text, 3, '0') as replacement_ticket
+      from ranked
+     where duplicate_rank > 1
+)
+update public.check_ins as check_in
+   set ticket_number = duplicates.replacement_ticket
+  from duplicates
+ where check_in.id = duplicates.id;
+
 create unique index check_ins_cycle_ticket_number_unique
     on public.check_ins (queue_cycle, ticket_number);
 
