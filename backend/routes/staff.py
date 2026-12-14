@@ -106,13 +106,16 @@ def _call_next_waiting(records):
     next_ticket = ordered[0] if ordered else None
     if next_ticket is None:
         return None
-    (
+    updated = (
         get_supabase_client()
         .table("check_ins")
         .update({"status": "Called"})
         .eq("id", next_ticket["id"])
+        .eq("status", "Waiting")
         .execute()
     )
+    if not updated.data:
+        return None
     next_ticket["status"] = "Called"
     from backend.services.notification_service import send_call_notification
     notification = send_call_notification(
@@ -257,12 +260,23 @@ def update_staff_ticket_status(ticket_number):
         return jsonify({"error": "Choose In Queue, Called, In service, Completed, or Missing."}), 400
 
     try:
+        if not _queue_state()["is_open"]:
+            return jsonify({"error": "The queue is closed. Reopen it before changing ticket status."}), 409
         _queue_date, records = _today_records()
         _queue, tree = build_queue_structures(records)
         ticket = tree.search(ticket_number.upper())
         if ticket is None:
-            return jsonify({"error": "Queue ID was not found for today."}), 404
+            return jsonify({"error": "Queue ID was not found for the current queue."}), 404
         old_status = ticket["status"]
+        valid_transitions = {
+            "Waiting": {"Called"},
+            "Called": {"In service", "Complete", "Missing"},
+            "In service": {"Complete", "Missing"},
+            "Complete": set(),
+            "Missing": set(),
+        }
+        if new_status != old_status and new_status not in valid_transitions.get(old_status, set()):
+            return jsonify({"error": f"Cannot change a {old_status} ticket to {new_status}."}), 409
         if old_status == new_status:
             return jsonify({"ticket": _staff_safe_ticket(ticket), "message": "Status is unchanged."})
         (
@@ -270,6 +284,7 @@ def update_staff_ticket_status(ticket_number):
             .table("check_ins")
             .update({"status": new_status})
             .eq("id", ticket["id"])
+            .eq("status", old_status)
             .execute()
         )
         undo_stack.push({
