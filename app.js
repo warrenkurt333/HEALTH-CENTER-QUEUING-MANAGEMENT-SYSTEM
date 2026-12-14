@@ -101,7 +101,7 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
   const error = document.getElementById("form-error");
   const submitButton = event.currentTarget.querySelector('button[type="submit"]');
   if (!first || !last || !sex || !dateOfBirth || !reasonForVisit) { error.textContent = "Please complete all required fields."; return; }
-  const namePattern = /^[\\p{L}]+(?:[ '-][\\p{L}]+)*$/u;
+  const namePattern = /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u;
   if (!namePattern.test(first)) { error.textContent = "First name must contain letters only. Spaces, hyphens, and apostrophes are allowed."; document.getElementById("first-name").focus(); return; }
   if (middle && !namePattern.test(middle)) { error.textContent = "Middle name must contain letters only. Spaces, hyphens, and apostrophes are allowed."; document.getElementById("middle-name").focus(); return; }
   if (!namePattern.test(last)) { error.textContent = "Last name must contain letters only. Spaces, hyphens, and apostrophes are allowed."; document.getElementById("last-name").focus(); return; }
