@@ -343,7 +343,7 @@ function renderQueue() {
   if (!queue.length) {
     const empty = document.createElement("p");
     empty.className = "queue-empty";
-    empty.textContent = "No patients are currently waiting in the priority queue.";
+    empty.textContent = "No patient records are currently in this queue cycle.";
     rows.appendChild(empty);
   }
   queue.forEach(ticket => {
