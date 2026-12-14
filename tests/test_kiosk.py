@@ -213,6 +213,28 @@ def test_invalid_email_is_rejected(client):
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize(("field", "value"), [
+    ("firstName", "Alex123"),
+    ("firstName", "Alex!"),
+    ("middleName", "M1"),
+    ("middleName", "Middle_Name"),
+    ("lastName", "Santos2"),
+    ("lastName", "Reyes@"),
+])
+def test_patient_names_reject_digits_and_symbols(client, field, value):
+    response = client.post("/api/check-ins", json=valid_patient(**{field: value}))
+    assert response.status_code == 400
+    assert "name must contain letters only" in response.get_json()["error"].lower()
+
+
+def test_patient_names_allow_unicode_letters_and_common_name_separators(client):
+    response = client.post(
+        "/api/check-ins",
+        json=valid_patient(firstName="José", middleName="Anne-Marie", lastName="O'Neil"),
+    )
+    assert response.status_code == 201
+
+
 def test_invalid_birth_date_is_rejected(client):
     response = client.post("/api/check-ins", json=valid_patient(dateOfBirth="not-a-date"))
     assert response.status_code == 400
