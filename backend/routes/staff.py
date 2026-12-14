@@ -269,7 +269,7 @@ def update_staff_ticket_status(ticket_number):
             return jsonify({"error": "Queue ID was not found for the current queue."}), 404
         old_status = ticket["status"]
         valid_transitions = {
-            "Waiting": {"Called"},
+            "Waiting": {"Called", "Missing"},
             "Called": {"In service", "Complete", "Missing"},
             "In service": {"Complete", "Missing"},
             "Complete": set(),
@@ -279,7 +279,7 @@ def update_staff_ticket_status(ticket_number):
             return jsonify({"error": f"Cannot change a {old_status} ticket to {new_status}."}), 409
         if old_status == new_status:
             return jsonify({"ticket": _staff_safe_ticket(ticket), "message": "Status is unchanged."})
-        (
+        status_update = (
             get_supabase_client()
             .table("check_ins")
             .update({"status": new_status})
@@ -287,6 +287,8 @@ def update_staff_ticket_status(ticket_number):
             .eq("status", old_status)
             .execute()
         )
+        if not status_update.data:
+            return jsonify({"error": "This ticket was changed by another staff action. Refresh the queue and try again."}), 409
         undo_stack.push({
             "id": ticket["id"],
             "ticket_number": ticket["ticket_number"],
