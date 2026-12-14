@@ -409,6 +409,28 @@ def test_staff_queue_sorts_priority_score_then_fifo(client, supabase):
     ]
 
 
+def test_missing_patient_remains_visible_in_staff_queue(client, supabase):
+    client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
+    created = client.post("/api/check-ins", json=valid_patient()).get_json()
+    ticket_number = created["ticket"]["ticket_number"]
+
+    changed = client.patch(
+        f"/api/staff/tickets/{ticket_number}/status",
+        json={"status": "Missing"},
+    )
+    assert changed.status_code == 200
+    assert supabase.rows[0]["status"] == "Missing"
+
+    refreshed = client.get("/api/staff/queue")
+    assert refreshed.status_code == 200
+    missing_ticket = next(
+        row for row in refreshed.get_json()["queue"]
+        if row["ticket_number"] == ticket_number
+    )
+    assert missing_ticket["status"] == "Missing"
+    assert refreshed.get_json()["missing_count"] == 1
+
+
 def test_staff_bst_search_status_update_and_undo(client, supabase):
     client.post("/api/staff/login", json={"username": "clinic-staff", "password": "test-only-password"})
     created = client.post("/api/check-ins", json=valid_patient()).get_json()
