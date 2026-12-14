@@ -76,13 +76,16 @@ def validate_payload(data, today=None):
         return None, "Provide at least an email address or a mobile number."
     if any(len(name) > 60 for name in (first_name, middle_name, last_name)):
         return None, "Names must be 60 characters or fewer."
-    name_pattern = r"[\w .'-]+"
+    # Allow Unicode letters with spaces, hyphens, and apostrophes (e.g. Anne-Marie, O'Neil).
+    # Digits, underscores, and other symbols are not valid in personal names.
+    name_pattern = r"[^\W\d_]+(?:[ '-][^\W\d_]+)*"
     if not re.fullmatch(name_pattern, first_name, flags=re.UNICODE):
-        return None, "Please enter a valid first name."
+        return None, "First name must contain letters only (spaces, hyphens, and apostrophes are allowed)."
     if middle_name and not re.fullmatch(name_pattern, middle_name, flags=re.UNICODE):
-        return None, "Please enter a valid middle name."
+        return None, "Middle name must contain letters only (spaces, hyphens, and apostrophes are allowed)."
     if not re.fullmatch(name_pattern, last_name, flags=re.UNICODE):
-        return None, "Please enter a valid last name."
+        return None, "Last name must contain letters only (spaces, hyphens, and apostrophes are allowed)."
+
     if sex not in {"Female", "Male"}:
         return None, "Please select a valid sex."
 
