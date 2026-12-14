@@ -51,9 +51,8 @@ def register_patient():
             ticket = ticket[0] if ticket else None
         if not isinstance(ticket, dict) or not ticket.get("ticket_number"):
             raise RuntimeError("Supabase returned no ticket.")
-        # The RPC creates the row. Stamp the cycle from queue_control here as
-        # well so records remain visible even if an older deployed RPC still
-        # inserts with the table's default queue_cycle value.
+        # Keep the RPC-assigned queue cycle unchanged; a queue close/reopen
+        # between requests must not overwrite it with stale state.
         client.table("check_ins").update({
             "email": payload["email"],
             "mobile_number": payload["mobile_number"],
