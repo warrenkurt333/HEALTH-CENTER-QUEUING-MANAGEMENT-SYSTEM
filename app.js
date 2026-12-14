@@ -386,7 +386,7 @@ function selectTicket(number) {
   status.textContent = statusLabel(ticket.status);
   status.className = `pill ${statusClass(ticket.status)}`;
   document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
-  document.getElementById("staff-complete").disabled = !queueOpen || !["Called", "In service"].includes(ticket.status);
+  document.getElementById("staff-complete").disabled = !queueOpen || !["Called", "In service", "Missing"].includes(ticket.status);
   document.getElementById("staff-missing").disabled = !queueOpen || ticket.status !== "Called";
   document.getElementById("staff-ticket-details").disabled = !queueOpen;
   renderQueue();
