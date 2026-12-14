@@ -30,11 +30,6 @@ def register_patient():
     token_hash = hashlib.sha256(ticket_token.encode("utf-8")).hexdigest()
     try:
         client = get_supabase_client()
-        queue_state_result = client.table("queue_control").select("is_open,cycle_number").eq("id", True).limit(1).execute()
-        queue_state = queue_state_result.data[0] if queue_state_result.data else {"is_open": True, "cycle_number": 1}
-        if not queue_state.get("is_open", True):
-            return jsonify({"error": "The health center queue is currently closed. Please check with reception."}), 409
-        current_cycle = int(queue_state.get("cycle_number", 1))
         result = client.rpc("register_patient", {
             "p_first_name": payload["first_name"],
             "p_middle_name": payload["middle_name"],
@@ -63,7 +58,6 @@ def register_patient():
             "email": payload["email"],
             "mobile_number": payload["mobile_number"],
             "ticket_token_hash": token_hash,
-            "queue_cycle": current_cycle,
         }).eq("ticket_number", ticket["ticket_number"]).eq("queue_date", now.date().isoformat()).execute()
     except Exception as exc:
         if "QUEUE_CAPACITY_REACHED" in str(exc):
