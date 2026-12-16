@@ -174,7 +174,8 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
 
     const ticket = result.ticket;
     setPatientFlowLocked(true);
-    history.pushState({ patientFlowLocked: true }, "", window.location.pathname + window.location.search);
+    history.replaceState({}, "", window.location.pathname);
+    history.pushState({ patientFlowLocked: true }, "", window.location.pathname);
     currentTicket = ticket.ticket_number;
     window.patientTicketToken = new URL(ticket.ticket_url, window.location.origin).hash.slice(1).replace(/^ticket=/, "");
     document.getElementById("issued-number").textContent = currentTicket;
