@@ -54,7 +54,7 @@ def staff_login():
 
     session.clear()
     session["staff_authenticated"] = True
-    session.permanent = True
+    session.permanent = False
     return jsonify({"authenticated": True, "message": "Login successful."})
 
 
