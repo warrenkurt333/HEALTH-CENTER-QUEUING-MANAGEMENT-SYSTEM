@@ -129,7 +129,7 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
   if (!namePattern.test(last)) { error.textContent = "Last name must contain letters only. Spaces, hyphens, and apostrophes are allowed."; document.getElementById("last-name").focus(); return; }
   if (!email && !mobileNumber) { error.textContent = "Provide at least an email address or a mobile number."; return; }
   if (new Date(`${dateOfBirth}T00:00:00`) > new Date(`${todayString}T00:00:00`)) { error.textContent = "Date of birth cannot be in the future."; return; }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { error.textContent = "Enter a valid email address."; return; }
+  if (email && !/^[^@\s]+@gmail\.com$/i.test(email)) { error.textContent = "Enter a valid Gmail address ending in @gmail.com."; return; }
   if (mobileNumber && (mobileNumber.replace(/\D/g, "").length < 10 || mobileNumber.replace(/\D/g, "").length > 13)) { error.textContent = "Enter a valid mobile number."; return; }
 
   error.textContent = "";
