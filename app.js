@@ -109,6 +109,7 @@ birthDateInput.addEventListener("change", updateSeniorStatus);
 
 document.getElementById("checkin-form").addEventListener("submit", async event => {
   event.preventDefault();
+  if (patientFlowLocked) { showView("issued"); return; }
   const first = document.getElementById("first-name").value.trim();
   const middle = document.getElementById("middle-name").value.trim();
   const last = document.getElementById("last-name").value.trim();
