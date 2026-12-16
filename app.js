@@ -64,12 +64,12 @@ function updateDeliveryChoice() {
 channelInputs.forEach(input => input.addEventListener("change", updateDeliveryChoice));
 updateDeliveryChoice();
 // Restrict invalid characters while typing; server validation remains authoritative.
-const nameInputPattern = new RegExp("[^\\\\p{L} '-]", "gu");
+const nameInputPattern = new RegExp("[^\\p{L} '-]", "gu");
 ["first-name", "middle-name", "last-name"].forEach(id => {
   const input = document.getElementById(id);
   input.maxLength = 60;
   input.addEventListener("input", () => {
-    input.value = input.value.replace(nameInputPattern, "").replace(/\\s{2,}/g, " ");
+    input.value = input.value.replace(nameInputPattern, "").replace(/\s{2,}/g, " ");
   });
 });
 mobileInput.inputMode = "tel";
@@ -78,7 +78,7 @@ mobileInput.addEventListener("input", () => {
 });
 emailInput.maxLength = 254;
 emailInput.addEventListener("input", () => {
-  emailInput.value = emailInput.value.replace(/\\s/g, "").slice(0, 254);
+  emailInput.value = emailInput.value.replace(/\s/g, "").slice(0, 254);
 });
 
 
