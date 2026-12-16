@@ -88,6 +88,10 @@ def validate_payload(data, today=None):
 
     if sex not in {"Female", "Male"}:
         return None, "Please select a valid sex."
+    if "isPwd" in data and not isinstance(data.get("isPwd"), bool):
+        return None, "Please choose a valid PWD classification."
+    if "isPregnant" in data and not isinstance(data.get("isPregnant"), bool):
+        return None, "Please choose a valid pregnancy classification."
 
     try:
         date_of_birth = date.fromisoformat(birth_value)
