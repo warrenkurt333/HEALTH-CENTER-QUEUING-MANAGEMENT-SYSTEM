@@ -125,9 +125,9 @@
           <div class="eyebrow">STAFF PORTAL</div>
           <h1 id="staff-login-title">Welcome back</h1>
           <p class="intro">Sign in to securely manage the health center queue.</p>
-          <form id="staff-login-form" novalidate>
-            <label class="field"><span>Username</span><input id="staff-username" name="username" type="text" autocomplete="username" placeholder="Enter your username" maxlength="80" required></label>
-            <label class="field"><span>Password</span><div class="password-input-wrap"><input id="staff-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" maxlength="200" required><button class="password-toggle" id="toggle-staff-password" type="button" aria-label="Show password" aria-pressed="false">Show</button></div></label>
+          <form id="staff-login-form" autocomplete="off" novalidate>
+            <label class="field"><span>Username</span><input id="staff-username" name="username" type="text" autocomplete="off" placeholder="Enter your username" maxlength="80" required></label>
+            <label class="field"><span>Password</span><div class="password-input-wrap"><input id="staff-password" name="password" type="password" autocomplete="new-password" placeholder="Enter your password" maxlength="200" required><button class="password-toggle" id="toggle-staff-password" type="button" aria-label="Show password" aria-pressed="false">Show</button></div></label>
             <p class="staff-login-error" id="staff-login-error" role="alert" aria-live="polite"></p>
             <button class="button button-primary staff-login-submit" id="staff-login-submit" type="submit">Log in to Staff Dashboard <span>→</span></button>
           </form>
