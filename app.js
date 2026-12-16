@@ -18,8 +18,23 @@ function setPatientFlowLocked(locked) {
   if (locked) document.querySelectorAll("#view-form .header-nav, #view-issued .header-nav, #view-ticket .header-nav").forEach(nav => nav.hidden = true);
 }
 
+function clearStaffLoginFields() {
+  const form = document.getElementById("staff-login-form");
+  const username = document.getElementById("staff-username");
+  const password = document.getElementById("staff-password");
+  if (form) form.reset();
+  if (username) username.value = "";
+  if (password) { password.value = ""; password.type = "password"; }
+  const toggle = document.getElementById("toggle-staff-password");
+  if (toggle) { toggle.textContent = "Show"; toggle.setAttribute("aria-label", "Show password"); toggle.setAttribute("aria-pressed", "false"); }
+}
+
+window.addEventListener("pageshow", clearStaffLoginFields);
+clearStaffLoginFields();
+
 function showView(name) {
   if (patientFlowLocked && ["kiosk", "form"].includes(name)) return;
+  if (name === "staff-login") clearStaffLoginFields();
   if (name === "staff") {
     staffAuthenticated = false;
     showView("staff-login");
@@ -570,9 +585,10 @@ staffLoginForm.addEventListener("submit", async event => {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Unable to sign in. Please try again.");
     staffAuthenticated = true;
-    passwordInput.value = "";
+    clearStaffLoginFields();
     showView("staff-dashboard");
   } catch (loginError) {
+    clearStaffLoginFields();
     error.textContent = loginError.message;
   } finally {
     submit.disabled = false;
