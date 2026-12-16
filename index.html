@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=staff-dashboard-render-20261213-2">
+  <link rel="stylesheet" href="styles.css?v=multi-user-patient-flow-20261216-1">
 </head>
 <body>
   <main>
@@ -44,7 +44,7 @@
           <h2 class="form-section-title">Personal Information</h2>
           <div class="field-grid">
             <label class="field"><span>First Name <b>*</b></span><input id="first-name" name="firstName" autocomplete="given-name" placeholder="Enter first name" maxlength="60" required></label>
-            <label class="field"><span>Middle Name <small>(Optional)</small></span><input id="middle-name" name="middleName" autocomplete="additional-name" placeholder="Enter middle name" maxlength="60"></label>
+            <label class="field"><span>Middle Name <small>(Optional)</small></span><input id="middle-name" name="middleName" type="text" autocomplete="additional-name" placeholder="Enter middle name (optional)" maxlength="60" aria-describedby="middle-name-help"></label>
             <label class="field"><span>Last Name <b>*</b></span><input id="last-name" name="lastName" autocomplete="family-name" placeholder="Enter last name" maxlength="60" required></label>
             <label class="field"><span>Sex <b>*</b></span><select id="sex" name="sex" required><option value="">Select sex</option><option value="Female">Female</option><option value="Male">Male</option></select></label>
             <label class="field"><span>Date of Birth <b>*</b></span><input id="date-of-birth" name="dateOfBirth" type="date" autocomplete="bday" required></label>
@@ -78,7 +78,7 @@
               <label class="channel-choice"><input type="radio" name="notificationChannel" value="SMS" checked><span>SMS</span></label>
               <label class="channel-choice"><input type="radio" name="notificationChannel" value="Email"><span>Gmail</span></label>
             </div>
-            <label class="field full-field" id="mobile-field" for="mobile-number"><span>Mobile Number <b>*</b></span><input id="mobile-number" name="mobileNumber" type="tel" autocomplete="tel" placeholder="09XX XXX XXXX" maxlength="20" required></label>
+            <label class="field full-field" id="mobile-field" for="mobile-number"><span>Mobile Number <b>*</b></span><input id="mobile-number" name="mobileNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" maxlength="20" pattern="[0-9+() -]{10,20}" title="Use 10 to 20 characters with digits and phone separators." required></label>
             <label class="field full-field" id="email-field" for="email" hidden><span>Gmail Address <b>*</b></span><input id="email" name="email" type="email" autocomplete="email" placeholder="name@gmail.com" maxlength="254" disabled></label>
           </fieldset>
           <p class="privacy-note"><span>◇</span> The public display shows only ticket numbers, never patient names.</p>
@@ -156,6 +156,6 @@
     </section>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=staff-queue-render-fix-20261213-3"></script>
+  <script src="app.js?v=multi-user-patient-flow-20261216-1"></script>
 </body>
 </html>
