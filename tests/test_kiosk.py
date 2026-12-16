@@ -720,3 +720,31 @@ def test_staff_cannot_complete_a_ticket_that_has_not_been_called(client, supabas
 
     assert response.status_code == 409
     assert supabase.rows[0]["status"] == "Waiting"
+
+
+
+def test_registration_allows_middle_name_to_be_blank(client, supabase):
+    response = client.post("/api/check-ins", json=valid_patient(middleName=""))
+
+    assert response.status_code == 201
+    assert supabase.rows[0]["middle_name"] is None
+
+
+def test_registration_rejects_non_boolean_patient_classification(client):
+    response = client.post("/api/check-ins", json=valid_patient(isPwd="yes"))
+
+    assert response.status_code == 400
+    assert "PWD classification" in response.get_json()["error"]
+
+
+def test_staff_login_uses_a_browser_session_cookie(client):
+    response = client.post(
+        "/api/staff/login",
+        json={"username": "clinic-staff", "password": "test-only-password"},
+    )
+
+    assert response.status_code == 200
+    cookie = response.headers.get("Set-Cookie", "")
+    assert "health_center_staff_session=" in cookie
+    assert "Max-Age=" not in cookie
+    assert "Expires=" not in cookie
