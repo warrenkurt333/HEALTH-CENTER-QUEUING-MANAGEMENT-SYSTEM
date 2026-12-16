@@ -11,6 +11,7 @@ let staffAuthenticated = false;
 let patientFlowLocked = false;
 let queueOpen = true;
 let queueCycle = 1;
+let staffQueueActionInProgress = false;
 
 function setPatientFlowLocked(locked) {
   patientFlowLocked = locked;
@@ -362,7 +363,7 @@ async function refreshPublicQueue() {
 window.setInterval(() => {
   if (document.getElementById("view-display").classList.contains("active")) refreshPublicQueue();
   if (document.getElementById("view-ticket").classList.contains("active")) refreshPatientTicket();
-  if (document.getElementById("view-staff-dashboard").classList.contains("active")) refreshStaffQueue().catch(() => {});
+  if (!staffQueueActionInProgress && document.getElementById("view-staff-dashboard").classList.contains("active")) refreshStaffQueue().catch(() => {});
 }, 5000);
 
 function statusLabel(status) {
@@ -468,24 +469,38 @@ document.getElementById("staff-search").addEventListener("click", async () => {
       document.getElementById("selected-time").textContent = `Checked in at ${new Date(ticket.checked_in_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
       document.getElementById("selected-status").textContent = statusLabel(ticket.status);
       document.getElementById("selected-priority").textContent = `Priority score: ${ticket.priority_score} · ${ticket.priority || "Patient"}`;
-      document.getElementById("staff-complete").disabled = !queueOpen || !["Called", "In service"].includes(ticket.status);
+      document.getElementById("staff-complete").disabled = !queueOpen || !["Called", "In service", "Missing"].includes(ticket.status);
       document.getElementById("staff-missing").disabled = !queueOpen || ticket.status !== "Called";
       document.getElementById("staff-ticket-details").disabled = !queueOpen;
     }
   } catch (error) { output.textContent = error.message; }
 });
 async function applyStaffQueueAction(status) {
-  if (!selectedTicket) { notify("Select the currently called patient first."); return; }
+  if (!selectedTicket || staffQueueActionInProgress) return;
+  const ticketNumber = selectedTicket;
+  const actionButton = status === "Complete" ? document.getElementById("staff-complete") : document.getElementById("staff-missing");
+  const originalLabel = actionButton.textContent;
+  staffQueueActionInProgress = true;
+  actionButton.disabled = true;
+  actionButton.textContent = "Updating…";
   try {
-    const result = await staffRequest("/api/staff/tickets/" + encodeURIComponent(selectedTicket) + "/status", {
-      method: "PATCH", body: JSON.stringify({ status })
+    const result = await staffRequest("/api/staff/tickets/" + encodeURIComponent(ticketNumber) + "/status", {
+      method: "PATCH", body: JSON.stringify({ status }), cache: "no-store"
     });
     selectedTicket = "";
     await refreshStaffQueue();
-    if (result.next_patient) {
-      notify(status === "Missing" ? "Patient marked missing. " + result.next_patient.ticket_number + " is now called." : "Service completed. " + result.next_patient.ticket_number + " is now called.");
-    } else { notify(result.message || "Queue action saved."); }
-  } catch (error) { notify(error.message); }
+    notify(result.message || (status === "Complete" ? "Patient status changed to Completed." : "Patient marked Missing."));
+  } catch (error) {
+    await refreshStaffQueue().catch(() => {});
+    notify(error.message || "Could not update patient status. Please refresh and try again.");
+  } finally {
+    staffQueueActionInProgress = false;
+    actionButton.textContent = originalLabel;
+    if (selectedTicket === ticketNumber) {
+      const selected = queue.find(item => item.ticket_number === ticketNumber);
+      actionButton.disabled = !queueOpen || !selected || (status === "Complete" ? !["Called", "In service", "Missing"].includes(selected.status) : selected.status !== "Called");
+    }
+  }
 }
 
 document.getElementById("staff-ticket-details").addEventListener("click", async () => {
