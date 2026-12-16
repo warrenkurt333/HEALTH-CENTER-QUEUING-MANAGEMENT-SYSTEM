@@ -8,16 +8,21 @@ let queue = [];
 let completed = 0;
 let queueMetrics = { waiting_count: 0, service_count: 0, completed_count: 0 };
 let staffAuthenticated = false;
+let patientFlowLocked = false;
 let queueOpen = true;
 let queueCycle = 1;
 
+function setPatientFlowLocked(locked) {
+  patientFlowLocked = locked;
+  document.body.classList.toggle("patient-flow-locked", locked);
+  if (locked) document.querySelectorAll("#view-form .header-nav, #view-issued .header-nav, #view-ticket .header-nav").forEach(nav => nav.hidden = true);
+}
+
 function showView(name) {
+  if (patientFlowLocked && ["kiosk", "form"].includes(name)) return;
   if (name === "staff") {
-    if (staffAuthenticated) { showView("staff-dashboard"); return; }
-    fetch("/api/staff/session", { cache: "no-store" })
-      .then(response => response.json())
-      .then(result => { staffAuthenticated = Boolean(result.authenticated); showView(staffAuthenticated ? "staff-dashboard" : "staff-login"); })
-      .catch(() => showView("staff-login"));
+    staffAuthenticated = false;
+    showView("staff-login");
     return;
   }
   const navName = name.startsWith("staff-") ? "staff" : name;
@@ -35,10 +40,10 @@ function notify(message) {
   toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
 }
 viewControls.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
-document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); showView("kiosk"); }));
+document.querySelectorAll("[data-home]").forEach(link => link.addEventListener("click", event => { event.preventDefault(); if (!patientFlowLocked) showView("kiosk"); }));
 document.getElementById("start-checkin").addEventListener("click", () => showView("form"));
 
-document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => showView("kiosk")));
+document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => { if (!patientFlowLocked) showView("kiosk"); }));
 const channelInputs = [...document.querySelectorAll('input[name="notificationChannel"]')];
 const emailField = document.getElementById("email-field");
 const mobileField = document.getElementById("mobile-field");
@@ -58,6 +63,23 @@ function updateDeliveryChoice() {
 }
 channelInputs.forEach(input => input.addEventListener("change", updateDeliveryChoice));
 updateDeliveryChoice();
+// Restrict invalid characters while typing; server validation remains authoritative.
+const nameInputPattern = new RegExp("[^\\\\p{L} '-]", "gu");
+["first-name", "middle-name", "last-name"].forEach(id => {
+  const input = document.getElementById(id);
+  input.maxLength = 60;
+  input.addEventListener("input", () => {
+    input.value = input.value.replace(nameInputPattern, "").replace(/\\s{2,}/g, " ");
+  });
+});
+mobileInput.inputMode = "tel";
+mobileInput.addEventListener("input", () => {
+  mobileInput.value = mobileInput.value.replace(/[^0-9+() -]/g, "").slice(0, 20);
+});
+emailInput.maxLength = 254;
+emailInput.addEventListener("input", () => {
+  emailInput.value = emailInput.value.replace(/\\s/g, "").slice(0, 254);
+});
 
 
 const birthDateInput = document.getElementById("date-of-birth");
@@ -151,6 +173,8 @@ document.getElementById("checkin-form").addEventListener("submit", async event =
     }
 
     const ticket = result.ticket;
+    setPatientFlowLocked(true);
+    history.pushState({ patientFlowLocked: true }, "", window.location.pathname + window.location.search);
     currentTicket = ticket.ticket_number;
     window.patientTicketToken = new URL(ticket.ticket_url, window.location.origin).hash.slice(1).replace(/^ticket=/, "");
     document.getElementById("issued-number").textContent = currentTicket;
@@ -575,6 +599,13 @@ document.getElementById("staff-logout").addEventListener("click", async () => {
   }
 });
 
+window.addEventListener("popstate", () => {
+  if (!patientFlowLocked) return;
+  history.pushState({ patientFlowLocked: true }, "", window.location.pathname + window.location.search + window.location.hash);
+  const active = document.querySelector(".screen.active");
+  if (active && ["view-kiosk", "view-form"].includes(active.id)) showView(window.patientTicketToken ? "ticket" : "issued");
+});
+
 const pageParams = new URLSearchParams(window.location.search);
 if (pageParams.get("mode") === "qr") {
   showView("form");
@@ -582,6 +613,8 @@ if (pageParams.get("mode") === "qr") {
   showView("display");
 } else if (new URLSearchParams(window.location.hash.slice(1)).get("ticket")) {
   window.patientTicketToken = new URLSearchParams(window.location.hash.slice(1)).get("ticket").trim();
+  setPatientFlowLocked(true);
+  history.replaceState({ patientFlowLocked: true }, "", window.location.pathname + window.location.search + window.location.hash);
   document.getElementById("mobile-ticket-number").textContent = "—";
   showView("ticket");
 }
